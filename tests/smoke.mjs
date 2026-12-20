@@ -131,7 +131,7 @@ const update = async (op, fields, cookie = owner, status = 200) => {
 const home = await expect(request(`/${id}`), 200);
 assert.match(home.text, /Clean is only the beginning/);
 assert.doesNotMatch(home.text, /private@example\.com/);
-await expect(request(`/${id}/contact`), 404);
+await expect(request(`/${id}/contact`), 200);
 await expect(request(`/${id}/about`), 200);
 await expect(request("/about", { host: `${id}.localhost:${base.port}` }), 200);
 await expect(request(`/tenant-site/${id}.localhost/about`), 404);
@@ -230,11 +230,163 @@ await expect(
   ),
   409,
 );
+
+const sibling = `${id}-other`;
+const second = await expect(
+  post(
+    "create",
+    {
+      industry,
+      id: sibling,
+      template: "classic",
+      name: "Other tenant",
+      email: "other@example.com",
+    },
+    root,
+  ),
+  201,
+);
+const otherOwner = (
+  await expect(
+    post("owner-login", {
+      id: sibling,
+      code: JSON.parse(second.text).ownerCode,
+    }),
+    200,
+  )
+).cookie;
+await update("new-code", {}, owner, 403);
+await update(
+  "pages",
+  { template: "classic", enabled: { about: true } },
+  otherOwner,
+  403,
+);
+await expect(
+  post("settings", { industry, id: sibling, revision: 0 }, owner),
+  403,
+);
+await expect(request(`${dash}/edit/home`, { cookie: otherOwner }), 307);
+const adminInClient = await expect(request(dash, { cookie: root }), 200);
+assert.doesNotMatch(
+  adminInClient.text,
+  /Root admin|All clients|Replace access code|View website/,
+);
+await expect(
+  request("/api/inquiries", {
+    body: {
+      id,
+      name: "Inquiry user",
+      email: "visitor@example.com",
+      website: "",
+      message: "Private message for this tenant",
+    },
+  }),
+  201,
+);
+assert.match(
+  (await expect(request(dash, { cookie: owner }), 200)).text,
+  /Private message for this tenant/,
+);
+for (const path of [dash, `/${id}`, `/dashboard/${industry}/${sibling}`]) {
+  const response = await expect(request(path, { cookie: otherOwner }), 200);
+  assert.doesNotMatch(response.text, /Private message for this tenant/);
+}
+await expect(
+  request("/api/inquiries", {
+    host: `${sibling}.localhost:${base.port}`,
+    origin: `http://${sibling}.localhost:${base.port}`,
+    body: {
+      id,
+      name: "Visitor",
+      email: "visitor@example.com",
+      website: "",
+      message: "Wrong domain",
+    },
+  }),
+  403,
+);
+await update(
+  "create-page",
+  { slug: "blog", title: "Reserved", kind: "page", template: "classic" },
+  owner,
+  409,
+);
+await update("create-page", {
+  slug: "car-care",
+  title: "Car care",
+  kind: "post",
+  template: "classic",
+});
+const article = {
+  enabled: true,
+  title: "Car care",
+  description: "Details",
+  instances: { "copy-text": "block-text" },
+  sections: {
+    "copy-text": {
+      enabled: true,
+      fields: { heading: "Private article", body: "Draft body" },
+      styles: {},
+    },
+  },
+};
+await update("draft", { template: "classic", slug: "car-care", page: article });
+await expect(request(`/${id}/blog`), 404);
+await expect(request(`/${id}/blog/car-care`), 404);
+assert.match(
+  (await expect(request(`${dash}/edit/car-care`, { cookie: owner }), 200)).text,
+  /Private article/,
+);
+await update("page", { template: "classic", slug: "car-care", page: article });
+assert.match((await expect(request(`/${id}/blog`), 200)).text, /Car care/);
+assert.match(
+  (await expect(request(`/${id}/blog/car-care`), 200)).text,
+  /Draft body/,
+);
+await expect(request(`/${id}/car-care`), 404);
+await update("create-page", {
+  slug: "fleet",
+  title: "Fleet",
+  kind: "page",
+  template: "classic",
+});
+await update("page", {
+  slug: "fleet",
+  template: "classic",
+  page: { ...article, title: "Fleet services" },
+});
+await update("draft", {
+  slug: "fleet",
+  template: "classic",
+  page: { ...article, title: "Unreleased fleet page" },
+});
+assert.doesNotMatch(
+  (await expect(request(`/${id}/fleet`), 200)).text,
+  /Unreleased fleet page/,
+);
+await update("discard-draft", { slug: "fleet", template: "classic" });
 await update("switch", { template: "studio" });
+await expect(
+  request("/blog/car-care", { host: `${id}.localhost:${base.port}` }),
+  200,
+);
+await expect(request(`/${id}/fleet`), 200);
+await update("delete-page", { slug: "car-care" });
+await expect(request(`/${id}/blog`), 404);
+await expect(request(`/${id}/blog/car-care`), 404);
+
 assert.match(
   (await expect(request(`/${id}`), 200)).text,
   /A better kind of clean/,
 );
+await update("switch", { template: "blank" });
+await update("page", {
+  template: "blank",
+  slug: "home",
+  page: { ...article, title: "Blank layout" },
+});
+assert.match((await expect(request(`/${id}`), 200)).text, /Draft body/);
 await update("switch", { template: "classic" });
 assert.match((await expect(request(`/${id}`), 200)).text, /SMOKE HERO ALPHA/);
 await update("settings", {
@@ -265,5 +417,5 @@ await update(
 );
 await expect(post("owner-login", { id, industry, code: key.ownerCode }), 200);
 console.log(
-  "Passed: authorization, site provisioning, SSR, wildcard routing, navigation, schema editing, section reordering, caching, template switching, domain flow, and owner-code rotation.",
+  "Passed: authorization, site provisioning, SSR, wildcard routing, navigation, schema editing, section reordering, caching, template switching, domain flow, owner-code rotation, tenant isolation, private drafts, inbox, custom pages and blog.",
 );

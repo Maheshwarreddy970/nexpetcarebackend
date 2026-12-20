@@ -40,7 +40,7 @@ export const seed = {
             "button-text": "Get in touch",
             "button-link": "/contact",
           },
-          false,
+          true,
         ),
       },
     },
@@ -80,7 +80,7 @@ export const seed = {
       },
     },
     contact: {
-      enabled: false,
+      enabled: true,
       title: "Contact",
       description: "Ask a question or request a detailing quote.",
       sections: {

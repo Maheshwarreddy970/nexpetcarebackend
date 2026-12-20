@@ -40,12 +40,6 @@ export function Onboarding({ choices }: { choices: Choice[] }) {
       });
       if (out.url && out.ownerCode) {
         setCreated({ url: out.url, ownerCode: out.ownerCode });
-        try {
-          sessionStorage.setItem(`ownable-new-code:${out.url}`, out.ownerCode);
-          window.location.assign(out.url);
-        } catch {
-          /* on-screen fallback */
-        }
       }
     } catch (e) {
       setError(messageFor(e));
@@ -136,7 +130,7 @@ export function Onboarding({ choices }: { choices: Choice[] }) {
                 className={
                   "cursor-pointer rounded-xl border p-4 " +
                   (t.slug === choice
-                    ? "border-[#527d38] bg-[#eff7e5]"
+                    ? "border-blue-500 bg-blue-50"
                     : "border-line bg-paper")
                 }
               >

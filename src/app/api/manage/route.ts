@@ -14,8 +14,9 @@ import {
   rootPassword,
 } from "@/lib/auth";
 import { assertOrigin, fail, limitLogin } from "@/lib/http";
-import { getPage, templateFor } from "@/lib/catalog";
+import { getPage, pageInfo, templateFor, templates } from "@/lib/catalog";
 import {
+  blankPage,
   customHostname,
   hostname,
   reserved,
@@ -113,24 +114,34 @@ export async function POST(req: Request) {
         { status: 201 },
       );
     }
+    if (op === "owner-login") {
+      const { id, industry, code } = z
+        .object({
+          id: slugValue,
+          industry: slugValue.optional(),
+          code: z.string().trim().max(128),
+        })
+        .parse(raw);
+      limitLogin(req, `owner:${id}`);
+      const current = await readSite(id);
+      if (
+        !current ||
+        (industry && industry !== current.industry) ||
+        !equal(hashKey(code), current.ownerKey)
+      )
+        throw new AppError("Incorrect site address or access code.", 401);
+      await loginOwner(current);
+      return Response.json({ url: pathFor(current.industry, id) });
+    }
     const { id, industry } = names.parse(raw);
     if (op === "owner-logout") {
       await logout(id);
+      if (await isRoot()) await logout();
       return Response.json({ url: pathFor(industry, id) });
     }
     const current = await readSite(id);
     if (!current || current.industry !== industry)
       throw new AppError("Site not found.", 404);
-    if (op === "owner-login") {
-      limitLogin(req, id);
-      const { code } = z
-        .object({ code: z.string().trim().max(128) })
-        .parse(raw);
-      if (!equal(hashKey(code), current.ownerKey))
-        throw new AppError("Incorrect access code.", 401);
-      await loginOwner(current);
-      return Response.json({ url: pathFor(industry, id) });
-    }
     if (!(await canEdit(current)))
       throw new AppError("Sign in to edit this website.", 403);
     const root = await isRoot();
@@ -160,6 +171,51 @@ export async function POST(req: Request) {
           },
         },
       });
+    } else if (op === "create-page") {
+      const {
+        slug,
+        title,
+        kind,
+        template: active,
+      } = z
+        .object({
+          slug: slugValue,
+          title: z.string().trim().min(1).max(80),
+          kind: z.enum(["page", "post"]),
+          template: slugValue,
+        })
+        .parse(raw);
+      if (active !== current.template)
+        throw new AppError("Reload to use the current template.", 409);
+      if (
+        ["blog", "constructor", "prototype"].includes(slug) ||
+        reserved.has(slug) ||
+        Object.hasOwn(current.custom ?? {}, slug) ||
+        templates.some((t) => t.industry === industry && getPage(t, slug))
+      )
+        throw new AppError("Choose a different page address.", 409);
+      const item = {
+        kind,
+        page: blankPage(title, kind === "post"),
+        createdAt: new Date().toISOString(),
+      };
+      replace = (site) => ({
+        ...site,
+        custom: { ...site.custom, [slug]: item },
+      });
+    } else if (op === "delete-page") {
+      const { slug } = z.object({ slug: slugValue }).parse(raw);
+      const template = templateFor(industry, current.template);
+      const info = template && pageInfo(current, template, slug);
+      if (!info?.custom)
+        throw new AppError("Only custom pages and posts can be deleted.", 400);
+      replace = (site) => {
+        const custom = { ...site.custom },
+          drafts = { ...site.drafts };
+        delete custom[slug];
+        delete drafts[info.draft];
+        return { ...site, custom, drafts };
+      };
     } else if (op === "pages") {
       const { template: active, enabled } = z
         .object({
@@ -171,30 +227,39 @@ export async function POST(req: Request) {
       if (!template || active !== current.template)
         throw new AppError("Reload to see the active template.", 409);
       for (const [slug, value] of Object.entries(enabled)) {
-        if (!getPage(template, slug))
+        if (!pageInfo(current, template, slug))
           throw new AppError("Template page not found.", 404);
         if (slug === "home" && !value)
           throw new AppError("The home page must stay active.");
       }
       replace = (site) => {
         const pages = { ...site.templates[active]?.pages };
-        for (const [slug, value] of Object.entries(enabled))
-          pages[slug] = {
-            ...(pages[slug] ?? starterPage(template, slug)),
-            enabled: value,
-          };
+        const custom = { ...site.custom };
+        for (const [slug, value] of Object.entries(enabled)) {
+          if (Object.hasOwn(custom, slug)) {
+            const item = custom[slug];
+            custom[slug] = { ...item, page: { ...item.page, enabled: value } };
+          } else
+            pages[slug] = {
+              ...(pages[slug] ?? starterPage(template, slug)),
+              enabled: value,
+            };
+        }
         return {
           ...site,
+          custom,
           templates: { ...site.templates, [active]: { pages } },
         };
       };
-    } else if (op === "page" || op === "toggle" || op === "json") {
+    } else if (
+      ["page", "toggle", "json", "draft", "discard-draft"].includes(op)
+    ) {
       const { slug, template: active } = z
         .object({ slug: slugValue, template: slugValue })
         .parse(raw);
       const template = templateFor(industry, active);
-      if (!template || !getPage(template, slug))
-        throw new AppError("Template page not found.", 404);
+      const info = template && pageInfo(current, template, slug);
+      if (!info) throw new AppError("Template page not found.", 404);
       if (active !== current.template)
         throw new AppError(
           "Your active template changed. Reload before updating.",
@@ -202,33 +267,50 @@ export async function POST(req: Request) {
         );
       if (op === "json" && !root)
         throw new AppError("Root access required.", 403);
-      let page: PageData | null = null;
-      if (op === "page" || op === "json")
-        page = validatePage(
-          template,
-          slug,
-          z.object({ page: z.unknown() }).parse(raw).page,
-        );
-      else {
-        const { enabled } = z.object({ enabled: z.boolean() }).parse(raw);
-        if (slug === "home" && !enabled)
-          throw new AppError("The home page must stay active.");
-        page = {
-          ...(current.templates[active]?.pages[slug] ??
-            starterPage(template, slug)),
-          enabled,
-        };
+      const drafts = { ...current.drafts };
+      delete drafts[info.draft];
+      if (op === "discard-draft") {
+        replace = (site) => ({ ...site, drafts });
+      } else {
+        let next: PageData;
+        if (op === "toggle") {
+          const { enabled } = z.object({ enabled: z.boolean() }).parse(raw);
+          if (slug === "home" && !enabled)
+            throw new AppError("The home page must stay active.");
+          next = { ...info.data, enabled };
+        } else
+          next = validatePage(
+            info.spec,
+            slug,
+            z.object({ page: z.unknown() }).parse(raw).page,
+          );
+        if (op === "draft") {
+          replace = (site) => ({
+            ...site,
+            drafts: { ...drafts, [info.draft]: next },
+          });
+        } else {
+          replace = (site) => ({
+            ...site,
+            drafts: op === "toggle" ? (site.drafts ?? {}) : drafts,
+            ...(info.custom && site.custom
+              ? {
+                  custom: {
+                    ...site.custom,
+                    [slug]: { ...site.custom[slug], page: next },
+                  },
+                }
+              : {
+                  templates: {
+                    ...site.templates,
+                    [active]: {
+                      pages: { ...site.templates[active]?.pages, [slug]: next },
+                    },
+                  },
+                }),
+          });
+        }
       }
-      const next = page;
-      replace = (site) => ({
-        ...site,
-        templates: {
-          ...site.templates,
-          [active]: {
-            pages: { ...site.templates[active]?.pages, [slug]: next },
-          },
-        },
-      });
     } else if (op === "new-code") {
       if (!root) throw new AppError("Root access required.", 403);
       ownerCode = newKey();
@@ -268,14 +350,15 @@ export async function POST(req: Request) {
     const { old, site } = await changeSite(id, (site) => {
       if (!root && site.ownerKey !== current.ownerKey)
         throw new AppError("Your access code changed. Sign in again.", 403);
-      if (site.revision !== revision)
+      if (site.revision !== revision || current.revision !== revision)
         throw new AppError(
           "Another edit was published first. Reload before updating.",
           409,
         );
       return replace(site);
     });
-    invalidateSite(id, old.domain?.host, site.domain?.host);
+    if (op !== "draft" && op !== "discard-draft")
+      invalidateSite(id, old.domain?.host, site.domain?.host);
     return Response.json({ revision: site.revision, ownerCode });
   } catch (error) {
     return fail(error);

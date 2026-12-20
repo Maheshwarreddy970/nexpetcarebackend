@@ -1,3 +1,4 @@
+import { Block, isBlock } from "@/components/blocks";
 import {
   type RenderProps,
   sectionKind,
@@ -7,143 +8,134 @@ import {
 } from "@/lib/model";
 import { cn } from "@/lib/utils";
 
-export default function Home({ page, settings, base, links }: RenderProps) {
-  const cta = (url: string) =>
-    url &&
-    (!url.startsWith("/") ||
-      links.some((link) => link.href === siteLink(base, url)))
-      ? siteLink(base, url)
-      : "";
+export default function Home({ page, base, links }: RenderProps) {
   return (
     <main id="content">
       {sectionOrder(page).map((id) => {
+        if (isBlock(page, id))
+          return (
+            <Block key={id} id={id} page={page} links={links} base={base} />
+          );
         const block = page.sections[id],
           kind = sectionKind(page, id);
         if (!visible(block)) return null;
-        if (kind === "hero") {
-          const Heading = id === "hero" ? "h1" : "h2";
-          return (
-            <section
-              key={id}
-              id={id}
-              style={{
-                backgroundColor: block.fields["background-color"] || undefined,
-              }}
-              className={cn(
-                "overflow-hidden bg-[#101714] text-white",
-                block.styles.section,
-              )}
-            >
-              <div className="mx-auto grid max-w-7xl items-center gap-12 px-6 py-24 sm:px-12 lg:grid-cols-[1.15fr_1fr] lg:py-36">
-                <div>
-                  <p className="mb-6 text-xs font-semibold tracking-[.28em] text-[var(--accent)]">
-                    {block.fields.eyebrow}
-                  </p>
-                  <Heading
-                    className={cn(
-                      "max-w-xl text-6xl font-semibold leading-[.95] tracking-tight md:text-8xl",
-                      block.styles.heading,
-                    )}
-                  >
-                    {block.fields.heading}
-                  </Heading>
-                  <p
-                    className={cn(
-                      "mt-7 max-w-md text-lg leading-8 text-white/70",
-                      block.styles.body,
-                    )}
-                  >
-                    {block.fields.body}
-                  </p>
-                  {cta(block.fields["button-link"]) &&
-                    block.fields["button-text"] && (
-                      <a
-                        className={cn(
-                          "mt-9 inline-flex rounded-full bg-white px-6 py-3 font-semibold text-[#101714]",
-                          block.styles.button,
-                        )}
-                        href={cta(block.fields["button-link"])}
-                      >
-                        {block.fields["button-text"]} ↗
-                      </a>
-                    )}
-                </div>
-                {block.fields.image ? (
-                  <img
-                    alt={settings.name}
-                    src={block.fields.image}
-                    className={cn(
-                      "aspect-square w-full rounded-[2rem] object-cover",
-                      block.styles.image,
-                    )}
-                  />
-                ) : (
-                  <div
-                    aria-hidden="true"
-                    className="relative hidden aspect-square overflow-hidden rounded-[2rem] border border-white/15 bg-[#18231e] lg:block"
-                  >
-                    <div className="absolute -right-28 -top-32 size-[34rem] rounded-full border-[65px] border-[var(--accent)] opacity-75" />
-                    <div className="absolute -bottom-36 -left-28 size-[29rem] rounded-full border-[55px] border-white/25" />
-                    <div className="absolute bottom-8 left-8 text-xs tracking-[.32em] text-white/70">
-                      FINISH / 01
-                    </div>
-                  </div>
-                )}
-              </div>
-            </section>
-          );
-        }
+        const { fields: f, styles: s } = block;
+        const hero = kind === "hero",
+          story = kind === "story",
+          contact = kind === "contact";
+        const Heading = id === "hero" ? "h1" : "h2";
+        const href = siteLink(base, f["button-link"] || "");
         return (
           <section
-            key={id}
             id={id}
+            key={id}
+            style={{ backgroundColor: f["background-color"] || undefined }}
             className={cn(
-              "border-b border-black/10",
-              kind === "story" ? "bg-[#e9ede7]" : "bg-white",
-              block.styles.section,
+              "relative isolate overflow-hidden px-6 py-20 sm:px-14 lg:py-28",
+              hero && "flex min-h-[650px] items-end bg-zinc-950 text-white",
+              contact && "bg-zinc-950 text-center text-white",
+              story && "bg-zinc-100",
+              s.section,
             )}
           >
-            <div className="mx-auto grid max-w-7xl gap-8 px-6 py-20 sm:px-12 md:grid-cols-2">
-              <h2
+            {hero && (
+              <>
+                <img
+                  className={cn(
+                    "absolute inset-0 -z-20 size-full object-cover object-[68%_50%]",
+                    s.image,
+                  )}
+                  src={f.image || "/assets/drive.webp"}
+                  alt=""
+                />
+                <div
+                  className="absolute inset-0 -z-10 bg-linear-to-r from-black/85 via-black/40 to-black/5"
+                  style={{
+                    backgroundColor: f["background-color"]
+                      ? `${f["background-color"]}66`
+                      : undefined,
+                  }}
+                />
+              </>
+            )}
+            <div
+              className={cn(
+                "mx-auto w-full max-w-6xl",
+                !hero && !contact && "grid items-center gap-10 md:grid-cols-2",
+              )}
+            >
+              <div
                 className={cn(
-                  "max-w-xl text-4xl font-semibold leading-tight tracking-tight sm:text-5xl",
-                  block.styles.heading,
+                  hero && "max-w-[40rem]",
+                  contact && "mx-auto max-w-3xl",
                 )}
               >
-                {block.fields.heading}
-              </h2>
-              <div>
-                <p
+                {f.eyebrow && (
+                  <p className="mb-7 flex items-center gap-3 text-xs font-semibold tracking-[.16em]">
+                    <span className="h-[2px] w-8 bg-[var(--accent)]" />
+                    {f.eyebrow}
+                  </p>
+                )}
+                <Heading
                   className={cn(
-                    "max-w-lg whitespace-pre-line text-lg leading-8 text-[#45564c]",
-                    block.styles.body,
+                    "text-5xl font-semibold leading-[.98] tracking-[-.06em] lg:text-6xl",
+                    hero &&
+                      "max-w-[12ch] text-6xl sm:text-[5.5rem] lg:text-[6.25rem]",
+                    s.heading,
                   )}
                 >
-                  {block.fields.body}
-                </p>
-                {block.fields.image && (
-                  <img
-                    alt=""
-                    src={block.fields.image}
+                  {f.heading}
+                </Heading>
+                {(hero || contact) && (
+                  <p
                     className={cn(
-                      "mt-5 w-full rounded-2xl object-cover",
-                      block.styles.image,
+                      "mt-6 max-w-md whitespace-pre-line text-lg leading-relaxed text-white/85",
+                      contact && "mx-auto",
+                      s.body,
                     )}
-                  />
+                  >
+                    {f.body}
+                  </p>
                 )}
-                {cta(block.fields["button-link"] || "") &&
-                  block.fields["button-text"] && (
+                {f["button-text"] &&
+                  href &&
+                  (!href.startsWith("/") ||
+                    links.some((link) => link.href === href)) && (
                     <a
+                      href={href}
                       className={cn(
-                        "mt-6 inline-flex rounded-full bg-[#101714] px-5 py-3 text-sm font-semibold text-white",
-                        block.styles.button,
+                        "mt-8 inline-flex items-center gap-5 rounded-full bg-zinc-950 px-6 py-3.5 text-sm font-semibold text-white",
+                        (hero || contact) && "bg-[var(--accent)] text-zinc-950",
+                        s.button,
                       )}
-                      href={cta(block.fields["button-link"])}
                     >
-                      {block.fields["button-text"]} ↗
+                      {f["button-text"]} <span aria-hidden>↗</span>
                     </a>
                   )}
               </div>
+              {!hero && !contact && (
+                <div>
+                  <p
+                    className={cn(
+                      "whitespace-pre-line text-lg leading-relaxed text-zinc-600",
+                      s.body,
+                    )}
+                  >
+                    {f.body}
+                  </p>
+                  {story && (
+                    <img
+                      alt=""
+                      src={f.image || "/assets/wash.webp"}
+                      loading="lazy"
+                      className={cn(
+                        "mt-6 aspect-video w-full rounded-xl object-cover",
+                        s.image,
+                      )}
+                    />
+                  )}
+                </div>
+              )}
             </div>
           </section>
         );

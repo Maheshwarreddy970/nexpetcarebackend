@@ -3,6 +3,7 @@ import type { RenderProps } from "@/lib/model";
 
 export function TenantFrame({
   Page,
+  siteId,
   settings,
   page,
   links,
@@ -14,9 +15,33 @@ export function TenantFrame({
   preview?: boolean;
   current?: string;
 }) {
+  // Explicit editor styles should win over responsive template defaults.
+  const styledPage = {
+    ...page,
+    sections: Object.fromEntries(
+      Object.entries(page.sections).map(([id, section]) => [
+        id,
+        {
+          ...section,
+          styles: Object.fromEntries(
+            Object.entries(section.styles).map(([target, style]) => [
+              target,
+              style
+                ?.split(/\s+/)
+                .filter(Boolean)
+                .map((token) => `${token}!`)
+                .join(" "),
+            ]),
+          ),
+        },
+      ]),
+    ),
+  };
   return (
     <div
-      className="tenant-site flex min-h-dvh flex-col bg-[#f7f8f3] text-[#18231e]"
+      data-heading-font={settings.headingFont}
+      data-header={settings.headerTone}
+      className="tenant-site flex min-h-dvh flex-col bg-white text-zinc-950"
       style={{ "--accent": settings.accent } as CSSProperties}
     >
       {!preview && (
@@ -48,7 +73,7 @@ export function TenantFrame({
                 key={link.href}
                 href={link.href}
                 aria-current={current === link.href ? "page" : undefined}
-                className="underline-offset-4 hover:underline"
+                className="text-zinc-600 underline-offset-4 hover:underline aria-[current=page]:font-semibold aria-[current=page]:text-zinc-950"
               >
                 {link.title}
               </a>
@@ -57,9 +82,15 @@ export function TenantFrame({
         </div>
       </header>
       <div className="flex-1">
-        <Page settings={settings} page={page} links={links} base={base} />
+        <Page
+          siteId={preview ? undefined : siteId}
+          settings={settings}
+          page={styledPage}
+          links={links}
+          base={base}
+        />
       </div>
-      <footer className="bg-[#101714] text-white">
+      <footer className="bg-zinc-950 text-white">
         <div className="mx-auto grid max-w-7xl gap-8 px-6 py-12 sm:grid-cols-2 sm:px-12">
           <div>
             <p className="text-xl font-semibold">{settings.name}</p>

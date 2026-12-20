@@ -5,6 +5,11 @@ import { generate } from "./templates.mjs";
 const require = createRequire(import.meta.url);
 const command = process.argv[2];
 const extraArgs = process.argv.slice(3);
+if (command === "dev" && extraArgs[0] === "--local") {
+  extraArgs.shift();
+  process.env.OWNABLE_LOCAL_DEMO = "1";
+  process.env.NEXT_PUBLIC_APP_DOMAIN = "localhost";
+}
 if (
   command === "dev" &&
   !extraArgs.some(

@@ -1,3 +1,4 @@
+import { Block, isBlock } from "@/components/blocks";
 import {
   type RenderProps,
   sectionKind,
@@ -11,6 +12,10 @@ export default function Home({ page, settings, base, links }: RenderProps) {
   return (
     <main id="content" className="bg-[#fffdf6] text-[#27201d]">
       {sectionOrder(page).map((key) => {
+        if (isBlock(page, key))
+          return (
+            <Block key={key} id={key} page={page} links={links} base={base} />
+          );
         const block = page.sections[key],
           kind = sectionKind(page, key);
         if (!visible(block)) return null;
@@ -66,16 +71,16 @@ export default function Home({ page, settings, base, links }: RenderProps) {
                   {block.fields["button-text"]} ↗
                 </a>
               )}
-              {block.fields.image && (
+              {
                 <img
                   alt={settings.name}
-                  src={block.fields.image}
+                  src={block.fields.image || "/assets/studio.webp"}
                   className={cn(
                     "mt-12 aspect-video w-full rounded-lg object-cover",
                     block.styles.image,
                   )}
                 />
-              )}
+              }
             </section>
           );
         }

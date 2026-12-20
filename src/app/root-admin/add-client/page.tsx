@@ -1,3 +1,5 @@
+import { slugValue } from "@/lib/model";
+import { ClientAccess } from "@/components/client-access";
 import Link from "next/link";
 import { SignIn, SignOut } from "@/components/auth-forms";
 import { Onboarding } from "@/components/onboarding";
@@ -6,7 +8,11 @@ import { isRoot } from "@/lib/auth";
 import { templates } from "@/lib/catalog";
 import { listSites } from "@/lib/store";
 
-export default async function AddClient() {
+export default async function AddClient({
+  searchParams,
+}: {
+  searchParams: Promise<{ after?: string }>;
+}) {
   if (!(await isRoot())) {
     const demo =
       process.env.NODE_ENV === "development" &&
@@ -20,7 +26,8 @@ export default async function AddClient() {
       </Shell>
     );
   }
-  const sites = await listSites();
+  const after = slugValue.safeParse((await searchParams).after).data;
+  const sites = await listSites(after);
   const choices = templates.map((t) => ({
     industry: t.industry,
     slug: t.slug,
@@ -35,7 +42,7 @@ export default async function AddClient() {
         Add a client
       </h1>
       <p className="mb-7 mt-3 text-muted">
-        Choose a template. The new site starts with editable example content.
+        Choose a starting layout or build from a blank canvas.
       </p>
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <Onboarding choices={choices} />
@@ -43,7 +50,7 @@ export default async function AddClient() {
           <h2 className="font-semibold">Existing websites</h2>
           {sites.length ? (
             <ul className="mt-3 divide-y divide-line">
-              {sites.map((site) => (
+              {sites.slice(0, 25).map((site) => (
                 <li key={site.id}>
                   <Link
                     className="block py-3 text-sm font-medium hover:underline"
@@ -54,6 +61,17 @@ export default async function AddClient() {
                       /{site.id}
                     </span>
                   </Link>
+                  <Link
+                    className="mb-2 block text-xs text-muted hover:underline"
+                    href={`/dashboard/${site.industry}/${site.id}/edit/home/json`}
+                  >
+                    Edit home JSON
+                  </Link>
+                  <ClientAccess
+                    id={site.id}
+                    industry={site.industry}
+                    revision={site.revision}
+                  />
                 </li>
               ))}
             </ul>
@@ -62,6 +80,14 @@ export default async function AddClient() {
               No sites yet. Your first site will appear here.
             </p>
           )}
+          <div className="mt-3 flex justify-between gap-3 text-sm text-action">
+            {after && <Link href="/root-admin/add-client">First page</Link>}
+            {sites.length > 25 && (
+              <Link href={`/root-admin/add-client?after=${sites[24].id}`}>
+                More sites →
+              </Link>
+            )}
+          </div>
         </aside>
       </div>
     </Shell>

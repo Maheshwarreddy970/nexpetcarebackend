@@ -12,7 +12,7 @@ import { AppError } from "@/lib/store";
 const demo = () => process.env.NODE_ENV === "development";
 const expiry = 60 * 60 * 12;
 type Session =
-  | { role: "root"; until: number }
+  | { role: "root"; stamp: string; until: number }
   | { role: "owner"; site: string; stamp: string; until: number };
 const rootCookie = "ownable_root";
 const ownerCookie = (id: string) => `ownable_owner_${id}`;
@@ -59,9 +59,7 @@ export const newKey = () => randomBytes(24).toString("base64url");
 export const hashKey = (key: string) =>
   createHash("sha256").update(key).digest("hex");
 const stamp = (hash: string) =>
-  createHash("sha256")
-    .update(`ownable-session:${hash}`)
-    .digest("hex");
+  createHash("sha256").update(`ownable-session:${hash}`).digest("hex");
 const mac = (encoded: string) =>
   createHmac("sha256", signingKey()).update(encoded).digest("base64url");
 
@@ -91,7 +89,12 @@ async function write(name: string, session: Session) {
   });
 }
 export async function isRoot() {
-  return (await read(rootCookie))?.role === "root";
+  const session = await read(rootCookie);
+  return (
+    session?.role === "root" &&
+    !!session.stamp &&
+    equal(session.stamp, mac(`root:${rootPassword()}`))
+  );
 }
 export async function canEdit(site: Site) {
   if (await isRoot()) return true;
@@ -102,10 +105,23 @@ export async function canEdit(site: Site) {
     equal(session.stamp, stamp(site.ownerKey))
   );
 }
+async function clearPreviousLogin() {
+  const jar = await cookies();
+  for (const { name } of jar.getAll()) {
+    if (name === rootCookie || name.startsWith("ownable_owner_"))
+      jar.delete(name);
+  }
+}
 export async function loginRoot() {
-  await write(rootCookie, { role: "root", until: Date.now() + expiry * 1000 });
+  await clearPreviousLogin();
+  await write(rootCookie, {
+    role: "root",
+    stamp: mac(`root:${rootPassword()}`),
+    until: Date.now() + expiry * 1000,
+  });
 }
 export async function loginOwner(site: Site) {
+  await clearPreviousLogin();
   await write(ownerCookie(site.id), {
     role: "owner",
     site: site.id,

@@ -44,3 +44,6 @@ next-env.d.ts
 /.ownable/
 .env*
 !.env.example
+
+# Locally installed design skills and transition references
+/.agents/

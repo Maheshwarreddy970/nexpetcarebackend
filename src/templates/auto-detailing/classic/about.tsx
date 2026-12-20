@@ -1,52 +1,55 @@
+import { Block, isBlock } from "@/components/blocks";
 import { type RenderProps, sectionOrder, visible } from "@/lib/model";
 import { cn } from "@/lib/utils";
-
-export default function About({ page, settings }: RenderProps) {
+export default function About({ page, settings, base, links }: RenderProps) {
   return (
-    <main id="content" className="bg-[#edf0ea]">
+    <main id="content">
       {sectionOrder(page).map((key) => {
-        const intro = page.sections[key],
+        if (isBlock(page, key))
+          return (
+            <Block key={key} id={key} page={page} links={links} base={base} />
+          );
+        const data = page.sections[key],
           Heading = key === "intro" ? "h1" : "h2";
-        if (!visible(intro)) return null;
+        if (!visible(data)) return null;
         return (
           <section
             key={key}
+            id={key}
             className={cn(
-              "mx-auto grid min-h-96 max-w-7xl gap-14 px-6 py-24 sm:px-12 lg:grid-cols-2",
-              intro.styles.section,
+              "mx-auto grid max-w-7xl items-center gap-10 px-6 py-16 sm:px-12 md:grid-cols-2",
+              data.styles.section,
             )}
           >
             <div>
-              <p className="mb-5 text-sm font-semibold uppercase tracking-[.22em]">
+              <p className="mb-6 text-xs font-semibold uppercase tracking-[.16em]">
                 {settings.name}
               </p>
               <Heading
                 className={cn(
-                  "text-6xl font-semibold tracking-tight",
-                  intro.styles.heading,
+                  "text-6xl font-semibold leading-none tracking-[-.06em] lg:text-8xl",
+                  data.styles.heading,
                 )}
               >
-                {intro.fields.heading}
+                {data.fields.heading}
               </Heading>
               <p
                 className={cn(
-                  "mt-8 max-w-xl whitespace-pre-line text-xl leading-9 text-[#45564c]",
-                  intro.styles.body,
+                  "mt-7 max-w-md whitespace-pre-line text-lg leading-relaxed text-zinc-600",
+                  data.styles.body,
                 )}
               >
-                {intro.fields.body}
+                {data.fields.body}
               </p>
             </div>
-            {intro.fields.image && (
-              <img
-                alt=""
-                src={intro.fields.image}
-                className={cn(
-                  "w-full rounded-2xl object-cover",
-                  intro.styles.image,
-                )}
-              />
-            )}
+            <img
+              className={cn(
+                "aspect-square w-full rounded-xl object-cover",
+                data.styles.image,
+              )}
+              src={data.fields.image || "/assets/wash.webp"}
+              alt=""
+            />
           </section>
         );
       })}

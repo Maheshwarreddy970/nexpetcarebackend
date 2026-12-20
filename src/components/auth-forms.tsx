@@ -6,9 +6,11 @@ import { manage, messageFor, useHydrated } from "./client-api";
 export function SignIn({
   owner,
   demo,
+  name,
 }: {
   owner?: { industry: string; id: string };
   demo?: boolean;
+  name?: string;
 }) {
   const hydrated = useHydrated();
   const secretInput = useRef<HTMLInputElement>(null);
@@ -43,7 +45,7 @@ export function SignIn({
           {owner ? "Client workspace" : "Restricted workspace"}
         </p>
         <h1 className="mt-2 text-3xl font-semibold tracking-tight">
-          {owner ? "Sign in to edit" : "Root admin"}
+          {owner ? name || "Sign in to edit" : "Root admin"}
         </h1>
       </div>
       <label className="block space-y-2 text-sm font-medium">

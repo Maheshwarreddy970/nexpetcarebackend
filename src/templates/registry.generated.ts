@@ -11,9 +11,12 @@ import { seed as s2 } from "./outdoor-living/craft/seed";
 import * as p2_0 from "./outdoor-living/craft/home";
 import * as p2_1 from "./outdoor-living/craft/contact";
 import * as p2_2 from "./outdoor-living/craft/projects";
+import { seed as s3 } from "./travel/alpine/seed";
+import * as p3_0 from "./travel/alpine/home";
 
 export const templates: Template[] = [
   { industry: "auto-detailing", slug: "classic", seed: s0, pages: { "home": definePage(p0_0, "home", s0), "about": definePage(p0_1, "about", s0), "contact": definePage(p0_2, "contact", s0), "services": definePage(p0_3, "services", s0) } },
   { industry: "auto-detailing", slug: "studio", seed: s1, pages: { "home": definePage(p1_0, "home", s1) } },
   { industry: "outdoor-living", slug: "craft", seed: s2, pages: { "home": definePage(p2_0, "home", s2), "contact": definePage(p2_1, "contact", s2), "projects": definePage(p2_2, "projects", s2) } },
+  { industry: "travel", slug: "alpine", seed: s3, pages: { "home": definePage(p3_0, "home", s3) } },
 ];

@@ -33,6 +33,22 @@ export const styleOptions = {
     "text-4xl",
     "text-5xl",
   ],
+  "Text color": [
+    "text-white",
+    "text-black",
+    "text-blue-700",
+    "text-red-700",
+    "text-emerald-800",
+    "text-amber-300",
+  ],
+  Fill: [
+    "bg-white",
+    "bg-black",
+    "bg-blue-700",
+    "bg-emerald-950",
+    "bg-amber-100",
+    "bg-transparent",
+  ],
   Weight: [
     "font-normal",
     "font-medium",
@@ -105,9 +121,11 @@ export const settingsSchema = z
       .string()
       .trim()
       .max(40)
-      .regex(/^[\d\s()+.\-]*$/),
+      .regex(/^[\d\s()+.-]*$/),
     email: z.union([z.email().max(254), z.literal("")]),
     accent: hex,
+    headingFont: z.enum(["template", "sans", "serif", "mono"]).optional(),
+    headerTone: z.enum(["light", "dark"]).optional(),
   })
   .strict();
 const safeKey = z
@@ -151,7 +169,14 @@ export type Definition = {
   >;
 };
 export type PublicSettings = Settings;
+export type Inquiry = {
+  name: string;
+  email: string;
+  message: string;
+  createdAt: string;
+};
 export type RenderProps = {
+  siteId?: string;
   settings: PublicSettings;
   page: PageData;
   base: string;
@@ -171,7 +196,15 @@ export type Template = {
     { Component: ComponentType<RenderProps>; definition: Definition }
   >;
 };
+
+export type CustomPage = {
+  kind: "page" | "post";
+  createdAt: string;
+  page: PageData;
+};
 export type Site = {
+  custom?: Record<string, CustomPage>;
+  drafts?: Record<string, PageData>;
   id: string;
   industry: string;
   template: string;
@@ -184,6 +217,128 @@ export type Site = {
   createdAt: string;
   updatedAt: string;
 };
+
+const action = { "button-text": "Explore", "button-link": "/" };
+const copy = {
+  heading: "Make it your own",
+  body: "Write a few lines about your work and what makes it different.",
+};
+export const blocks: Record<
+  string,
+  { label: string; fields: Record<string, string> }
+> = {
+  "block-cover": {
+    label: "Cover",
+    fields: {
+      eyebrow: "Introduction",
+      ...copy,
+      image: "",
+      ...action,
+      "background-color": "",
+    },
+  },
+  "block-split": {
+    label: "Image and text",
+    fields: { ...copy, image: "", alt: "", ...action, "background-color": "" },
+  },
+  "block-text": { label: "Text", fields: { ...copy, "background-color": "" } },
+  "block-image": {
+    label: "Full image",
+    fields: { image: "", alt: "", caption: "" },
+  },
+  "block-action": {
+    label: "Call to action",
+    fields: {
+      heading: "Let’s work together",
+      ...action,
+      "background-color": "",
+    },
+  },
+  "block-faq": {
+    label: "Question",
+    fields: {
+      heading: "What would you like to know?",
+      body: "Add an answer here.",
+    },
+  },
+};
+function describeFields(fields: Record<string, string>) {
+  return Object.fromEntries(
+    Object.keys(fields).map((field) => [
+      field,
+      /(^|-)image$/.test(field)
+        ? "image"
+        : /(^|-)link$/.test(field)
+          ? "url"
+          : /(^|-)color$/.test(field)
+            ? "color"
+            : /^(body|description)$/.test(field)
+              ? "textarea"
+              : "text",
+    ]),
+  ) as Record<string, FieldType>;
+}
+export function sectionDefinition(def: Definition, kind: string) {
+  if (Object.hasOwn(blocks, kind))
+    return {
+      label: blocks[kind].label,
+      fields: describeFields(blocks[kind].fields),
+    };
+  return def.sections[kind];
+}
+export function insertBlock(
+  page: PageData,
+  kind: string,
+  id: string,
+  before?: string,
+): PageData {
+  if (
+    !Object.hasOwn(blocks, kind) ||
+    !id.startsWith("copy-") ||
+    !safeKey.safeParse(id).success ||
+    Object.hasOwn(page.sections, id) ||
+    sectionOrder(page).length >= 100
+  )
+    return page;
+  const order = sectionOrder(page);
+  const index = before ? order.indexOf(before) : -1;
+  order.splice(index < 0 ? order.length : index, 0, id);
+  return {
+    ...page,
+    order,
+    instances: { ...page.instances, [id]: kind },
+    sections: {
+      ...page.sections,
+      [id]: {
+        enabled: true,
+        styles: {},
+        fields: { ...blocks[kind].fields },
+      },
+    },
+  };
+}
+export function blankPage(title: string, post = false): PageData {
+  const page: PageData = {
+    enabled: false,
+    title,
+    description: "",
+    sections: {},
+  };
+  if (!post) return page;
+  const article = insertBlock(page, "block-text", "copy-article");
+  article.sections["copy-article"].fields = {
+    heading: title,
+    body: "",
+    "background-color": "",
+  };
+  return article;
+}
+export function draftKey(template: string, slug: string, custom: boolean) {
+  return custom ? `custom:${slug}` : `theme:${template}:${slug}`;
+}
+export function pagePath(slug: string, post = false) {
+  return slug === "home" ? "" : (post ? "/blog/" : "/") + slug;
+}
 export function definePage(
   file: { default: ComponentType<RenderProps>; definition?: Definition },
   slug: string,
@@ -194,20 +349,7 @@ export function definePage(
     Object.entries(data?.sections ?? {}).map(([key, section]) => [
       key,
       {
-        fields: Object.fromEntries(
-          Object.keys(section.fields).map((field) => [
-            field,
-            /(^|-)image$/.test(field)
-              ? "image"
-              : /(^|-)link$/.test(field)
-                ? "url"
-                : /(^|-)color$/.test(field)
-                  ? "color"
-                  : /^(body|description)$/.test(field)
-                    ? "textarea"
-                    : "text",
-          ]),
-        ),
+        fields: describeFields(section.fields),
       },
     ]),
   ) as Definition["sections"];
@@ -258,7 +400,8 @@ export function reconcilePage(
       ([key, kind]) =>
         key.startsWith("copy-") &&
         !Object.hasOwn(initial.sections, key) &&
-        Object.hasOwn(initial.sections, kind) &&
+        (Object.hasOwn(initial.sections, kind) ||
+          Object.hasOwn(blocks, kind)) &&
         Object.hasOwn(stored.sections, key),
     ),
   );
@@ -275,7 +418,8 @@ export function reconcilePage(
     enabled: slug === "home" || stored.enabled,
     sections: Object.fromEntries(
       keys.map((key) => {
-        const section = initial.sections[instances[key] ?? key];
+        const kind = instances[key] ?? key;
+        const section = initial.sections[kind] ?? blocks[kind];
         const current = stored.sections[key];
         return [
           key,
@@ -300,10 +444,12 @@ export function reconcilePage(
 }
 export function validatePage(template: Template, slug: string, input: unknown) {
   const parsed = pageSchema.parse(input);
-  const page = reconcilePage(template, slug, parsed);
+  const page = pageSchema.parse(reconcilePage(template, slug, parsed));
   for (const [key, section] of Object.entries(page.sections)) {
-    const spec =
-      template.pages[slug].definition.sections[sectionKind(page, key)];
+    const spec = sectionDefinition(
+      template.pages[slug].definition,
+      sectionKind(page, key),
+    );
     for (const [field, type] of Object.entries(spec.fields)) {
       const value = section.fields[field];
       if (type === "image") section.fields[field] = websiteUrl.parse(value);
@@ -410,7 +556,10 @@ export function siteLink(base: string, value: string) {
 export function hostname(value: string) {
   return value.trim().toLowerCase().replace(/:\d+$/, "").replace(/\.$/, "");
 }
-export function customHostname(value: string) {
+export function customHostname(
+  value: string,
+  env: NodeJS.ProcessEnv = process.env,
+) {
   if (
     value.length > 253 ||
     !/^(?=.+\.)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{1,62}$/.test(
@@ -418,7 +567,7 @@ export function customHostname(value: string) {
     )
   )
     return false;
-  const parent = hostname(process.env.NEXT_PUBLIC_APP_DOMAIN || "localhost");
+  const parent = hostname(env.NEXT_PUBLIC_APP_DOMAIN || "localhost");
   return (
     value !== parent &&
     !value.endsWith(`.${parent}`) &&

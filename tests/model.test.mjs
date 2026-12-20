@@ -5,6 +5,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { generate } from "../scripts/templates.mjs";
 import {
+  blankPage,
+  insertBlock,
+  draftKey,
   customHostname,
   definePage,
   duplicateSection,
@@ -133,4 +136,46 @@ test("section copies keep their layout and survive deleting and restoring the or
   );
   assert.equal(restored.sections.hero.enabled, false);
   assert.deepEqual(sectionOrder(restored), ["more", "copy-test", "hero"]);
+});
+
+test("library sections retain only permitted fields and validate every link and image", () => {
+  const page = insertBlock(
+    starterPage(template, "home"),
+    "block-split",
+    "copy-library",
+    "hero",
+  );
+  assert.equal(sectionOrder(page)[0], "copy-library");
+  const section = page.sections["copy-library"];
+  section.fields.heading = "Custom section";
+  section.fields.ignored = "unknown";
+  const result = validatePage(template, "home", page);
+  assert.equal(
+    result.sections["copy-library"].fields.heading,
+    "Custom section",
+  );
+  assert.equal(result.sections["copy-library"].fields.ignored, undefined);
+  section.fields["button-link"] = "javascript:alert(1)";
+  assert.throws(() => validatePage(template, "home", page), /HTTPS/);
+  section.fields["button-link"] = "/about";
+  section.fields.image = "data:text/html,abc";
+  assert.throws(() => validatePage(template, "home", page), /HTTPS/);
+  assert.equal(insertBlock(page, "constructor", "copy-unsupported"), page);
+});
+test("blank pages are private and template draft keys cannot collide with custom pages", () => {
+  const blank = blankPage("New");
+  assert.equal(blank.enabled, false);
+  assert.equal(sectionOrder(blank).length, 0);
+  assert.notEqual(
+    draftKey("classic", "home", false),
+    draftKey("studio", "home", false),
+  );
+  assert.equal(
+    draftKey("classic", "news", true),
+    draftKey("studio", "news", true),
+  );
+  assert.notEqual(
+    draftKey("classic", "news", true),
+    draftKey("classic", "news", false),
+  );
 });

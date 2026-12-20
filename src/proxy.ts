@@ -1,3 +1,4 @@
+import { platformHost } from "@/lib/platform";
 import { NextResponse, type NextRequest } from "next/server";
 
 export function proxy(req: NextRequest) {
@@ -6,9 +7,7 @@ export function proxy(req: NextRequest) {
     .toLowerCase()
     .replace(/:\d+$/, "")
     .replace(/\.$/, "");
-  const platform = (process.env.NEXT_PUBLIC_APP_DOMAIN || "localhost")
-    .toLowerCase()
-    .replace(/:\d+$/, "");
+  const platform = platformHost();
   const headers = new Headers(req.headers);
   headers.delete("x-ownable-rewrite");
   if (pathname === "/tenant-site" || pathname.startsWith("/tenant-site/"))
@@ -19,8 +18,11 @@ export function proxy(req: NextRequest) {
     process.env.VERCEL_URL,
     process.env.VERCEL_BRANCH_URL,
   ];
-  if (platform === "localhost") roots.push("127.0.0.1", "[::1]");
+  if (platform === "localhost" || process.env.NODE_ENV === "development")
+    roots.push("localhost", "127.0.0.1", "[::1]");
   if (roots.includes(host)) return NextResponse.next({ request: { headers } });
+  if (pathname === "/api/inquiries" && req.method === "POST")
+    return NextResponse.next({ request: { headers } });
   if (!/^[a-z0-9.-]+$/.test(host) || !["GET", "HEAD"].includes(req.method))
     return new NextResponse("Not found", { status: 404 });
   // The header is regenerated for every request. next.config routes it internally
@@ -30,5 +32,5 @@ export function proxy(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|icon.svg).*)"],
+  matcher: ["/((?!_next/static|_next/image|assets/|favicon.ico|icon.svg).*)"],
 };

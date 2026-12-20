@@ -2,8 +2,7 @@ import { notFound } from "next/navigation";
 import { Shell } from "@/components/shell";
 import { JsonEditor } from "@/components/page-editor";
 import { dashboard } from "@/lib/dashboard";
-import { getPage } from "@/lib/catalog";
-import { reconcilePage } from "@/lib/model";
+import { pageInfo } from "@/lib/catalog";
 
 export default async function RawPage({
   params,
@@ -13,13 +12,9 @@ export default async function RawPage({
   const { industry, id, slug } = await params;
   const { site, template, root, base } = await dashboard(industry, id);
   if (!root) notFound();
-  const entry = getPage(template, slug);
-  if (!entry) notFound();
-  const page = reconcilePage(
-    template,
-    slug,
-    site.templates[template.slug]?.pages[slug],
-  );
+  const info = pageInfo(site, template, slug);
+  if (!info) notFound();
+  const { entry, data: page } = info;
   return (
     <Shell badge="Root access only">
       <h1 className="mb-5 text-4xl font-semibold tracking-tight">

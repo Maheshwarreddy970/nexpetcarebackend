@@ -9,9 +9,13 @@ import {
   initializeApp,
 } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
-import type { Site } from "@/lib/model";
+import type { Site, Inquiry } from "@/lib/model";
 
-type Local = { sites: Record<string, Site>; domains: Record<string, string> };
+type Local = {
+  inquiries?: Record<string, Inquiry[]>;
+  sites: Record<string, Site>;
+  domains: Record<string, string>;
+};
 export class AppError extends Error {
   constructor(
     message: string,
@@ -27,12 +31,19 @@ const firebase = () =>
       process.env.GOOGLE_APPLICATION_CREDENTIALS,
   );
 const local = () =>
-  !firebase() &&
-  (process.env.NODE_ENV === "development" ||
-    (process.env.OWNABLE_LOCAL_DEMO === "1" && process.env.VERCEL !== "1"));
+  (process.env.NODE_ENV === "development" && !firebase()) ||
+  (process.env.OWNABLE_LOCAL_DEMO === "1" &&
+    process.env.VERCEL !== "1" &&
+    (!firebase() || process.env.NODE_ENV === "development"));
 const localPath = () =>
   process.env.OWNABLE_LOCAL_FILE ||
   path.join(process.cwd(), ".ownable", "data.json");
+// Separate the public cache when the same build is run against different stores.
+export function storeScope() {
+  return local()
+    ? `local:${localPath()}`
+    : `firestore:${process.env.FIREBASE_PROJECT_ID ?? "default"}:${process.env.FIRESTORE_EMULATOR_HOST ?? ""}`;
+}
 function db() {
   if (!firebase())
     throw new AppError(
@@ -100,17 +111,22 @@ export async function readSite(id: string): Promise<Site | null> {
   const doc = await db().collection("sites").doc(id).get();
   return doc.exists ? (doc.data() as Site) : null;
 }
-export async function listSites(): Promise<Site[]> {
+type SiteSummary = Pick<Site, "id" | "industry" | "revision"> & {
+  settings: Pick<Site["settings"], "name">;
+};
+export async function listSites(after?: string): Promise<SiteSummary[]> {
   if (local())
     return Object.values((await localRead()).sites)
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-      .slice(0, 100);
-  const snapshot = await db()
+      .filter((s) => !after || s.id > after)
+      .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+      .slice(0, 26);
+  const query = db()
     .collection("sites")
-    .orderBy("createdAt", "desc")
-    .limit(100)
-    .get();
-  return snapshot.docs.map((doc) => doc.data() as Site);
+    .select("id", "industry", "settings.name", "revision")
+    .orderBy("id")
+    .limit(26);
+  const snapshot = await (after ? query.startAfter(after) : query).get();
+  return snapshot.docs.map((doc) => doc.data() as SiteSummary);
 }
 function fit(site: Site) {
   if (Buffer.byteLength(JSON.stringify(site)) > 850_000) {
@@ -189,4 +205,26 @@ export async function readDomain(host: string): Promise<string | null> {
   if (local()) return (await localRead()).domains[host] ?? null;
   const snapshot = await db().collection("domains").doc(host).get();
   return snapshot.data()?.site ?? null;
+}
+
+export async function addInquiry(id: string, inquiry: Inquiry) {
+  if (local())
+    return localWrite((data) => {
+      data.inquiries ??= {};
+      const items = data.inquiries[id] ?? [];
+      items.unshift(inquiry);
+      data.inquiries[id] = items;
+    });
+  await db().collection("sites").doc(id).collection("inquiries").add(inquiry);
+}
+export async function listInquiries(id: string): Promise<Inquiry[]> {
+  if (local()) return (await localRead()).inquiries?.[id]?.slice(0, 50) ?? [];
+  const result = await db()
+    .collection("sites")
+    .doc(id)
+    .collection("inquiries")
+    .orderBy("createdAt", "desc")
+    .limit(50)
+    .get();
+  return result.docs.map((doc) => doc.data() as Inquiry);
 }

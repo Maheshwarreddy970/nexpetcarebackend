@@ -3,6 +3,11 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
+  blocks,
+  insertBlock,
+  sectionDefinition,
+  visible,
+  validatePage,
   duplicateSection,
   humanize,
   removeSection,
@@ -17,8 +22,39 @@ import {
   type SectionData,
   type Settings,
 } from "@/lib/model";
+import { templateFor } from "@/lib/catalog";
+import {
+  ChevronLeft,
+  ChevronDown,
+  ArrowDown,
+  ArrowUp,
+  Undo2,
+  Redo2,
+  GripVertical,
+  Trash2,
+  Eye,
+  EyeOff,
+  Plus,
+  Copy,
+  Settings2,
+  Layers3,
+  SlidersHorizontal,
+  MonitorPlay,
+  X,
+  LayoutTemplate,
+  ExternalLink,
+  FileText,
+  Image as ImageIcon,
+  Type,
+  PanelTop,
+  PanelLeft,
+  MousePointer2,
+  CircleHelp,
+  Download,
+  Check,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
-import { PagePreview } from "./page-preview";
+import { Devices, PagePreview } from "./page-preview";
 import { ImageField } from "./image-field";
 import { manage, messageFor } from "./client-api";
 
@@ -44,7 +80,10 @@ function usePublish(props: Props) {
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
-  async function publish(page: unknown, op: "page" | "json") {
+  async function publish(
+    page: unknown,
+    op: "page" | "json" | "draft" | "discard-draft",
+  ) {
     if (pending) return false;
     setPending(true);
     setError("");
@@ -60,7 +99,13 @@ function usePublish(props: Props) {
         slug: props.slug,
       });
       if (result.revision !== undefined) setRevision(result.revision);
-      setNotice("Changes published.");
+      setNotice(
+        op === "draft"
+          ? "Draft saved"
+          : op === "discard-draft"
+            ? "Draft discarded"
+            : "Published",
+      );
       return true;
     } catch (e) {
       setError(messageFor(e));
@@ -72,417 +117,802 @@ function usePublish(props: Props) {
   return { pending, notice, error, publish };
 }
 
-export function PageEditor(props: Props) {
-  const [page, setPage] = useState(props.initial);
-  const [published, setPublished] = useState(props.initial);
-  const [selected, setSelected] = useState(
-    sectionOrder(props.initial)[0] || "",
-  );
-  const [dragged, setDragged] = useState<string | null>(null);
+type VisualProps = Props & {
+  settings: Settings;
+  links: { title: string; href: string }[];
+  pages: { slug: string; title: string }[];
+  live: PageData;
+  hasDraft: boolean;
+  custom?: boolean;
+  post?: boolean;
+  demo?: boolean;
+};
+const blockIcons: Record<string, typeof Type> = {
+  "block-cover": PanelTop,
+  "block-split": PanelLeft,
+  "block-text": Type,
+  "block-image": ImageIcon,
+  "block-action": MousePointer2,
+  "block-faq": CircleHelp,
+};
+export function PageEditor(props: VisualProps) {
+  const [history, setHistory] = useState<{
+    past: PageData[];
+    page: PageData;
+    future: PageData[];
+  }>({ past: [], page: props.initial, future: [] });
+  const { page, past, future } = history;
+  useEffect(() => {
+    if (
+      !props.demo ||
+      props.industry !== "travel" ||
+      props.template !== "alpine" ||
+      props.slug !== "home" ||
+      new URLSearchParams(window.location.search).get("sample") !== "wayfare"
+    )
+      return;
+    try {
+      const raw = sessionStorage.getItem("ownable:wayfare");
+      sessionStorage.removeItem("ownable:wayfare");
+      const template = templateFor(props.industry, props.template);
+      if (raw && template)
+        setHistory({
+          past: [],
+          page: validatePage(template, props.slug, JSON.parse(raw)),
+          future: [],
+        });
+    } catch {
+      /* Fall back to the starter content when storage is unavailable. */
+    }
+  }, [props.demo, props.industry, props.template, props.slug]);
+  const [saved, setSaved] = useState(props.initial);
+  const [live, setLive] = useState(props.live);
+  const [draft, setDraft] = useState(props.hasDraft);
+  const [selected, setSelected] = useState(sectionOrder(page)[0] || "");
+  const [device, setDevice] = useState(0);
+  useEffect(() => {
+    if (window.matchMedia("(max-width:650px)").matches) setDevice(2);
+  }, []);
+  const [focus, setFocus] = useState(false);
+  const [panel, setPanel] = useState("canvas");
+  const [adding, setAdding] = useState(!selected);
+  const [dragged, setDragged] = useState("");
+  const [target, setTarget] = useState("");
   const [styled, setStyled] =
     useState<(typeof styleTargets)[number]>("heading");
   const { pending, notice, error, publish } = usePublish(props);
-  const dirty = JSON.stringify(page) !== JSON.stringify(published);
-  useEffect(() => {
-    if (!dirty) return;
-    const protect = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = "";
-    };
-    addEventListener("beforeunload", protect);
-    return () => removeEventListener("beforeunload", protect);
-  }, [dirty]);
+  const dirty = JSON.stringify(page) !== JSON.stringify(saved);
   const order = sectionOrder(page);
   const section = page.sections[selected];
-  const spec = props.definition.sections[sectionKind(page, selected)];
-  const labelFor = (key: string) => {
-    const kind = sectionKind(page, key);
-    const label = props.definition.sections[kind]?.label || humanize(kind);
-    if (kind === key) return label;
-    const index = sectionOrder(page)
-      .filter((id) => id !== kind && sectionKind(page, id) === kind)
-      .indexOf(key);
-    return `${label} copy${index > 0 ? ` ${index + 1}` : ""}`;
-  };
-  const updateSection = (patch: (s: SectionData) => SectionData) =>
-    setPage((p) => ({
-      ...p,
-      sections: { ...p.sections, [selected]: patch(p.sections[selected]) },
-    }));
-  const field = (name: string, value: string) =>
-    updateSection((s) => ({ ...s, fields: { ...s.fields, [name]: value } }));
-  function move(key: string, by: number) {
-    const i = order.indexOf(key),
-      next = [...order],
-      to = i + by;
-    if (i < 0 || to < 0 || to >= next.length) return;
-    setPage((p) => reorderSection(p, key, next[to]));
+  const spec = sectionDefinition(props.definition, sectionKind(page, selected));
+  const canPublish =
+    order.some((id) => visible(page.sections[id])) &&
+    (dirty || draft || !live.enabled);
+  function setPage(update: (p: PageData) => PageData) {
+    setHistory((h) => {
+      const next = update(h.page);
+      return next === h.page
+        ? h
+        : { past: [...h.past.slice(-49), h.page], page: next, future: [] };
+    });
   }
-  return (
-    <form
-      method="post"
-      onSubmit={async (e) => {
+  function travel(back: boolean) {
+    const next = back ? past.at(-1) : future[0];
+    if (!next) return;
+    setHistory(
+      back
+        ? { past: past.slice(0, -1), page: next, future: [page, ...future] }
+        : { past: [...past, page], page: next, future: future.slice(1) },
+    );
+    if (!next.sections[selected]) setSelected(sectionOrder(next)[0] || "");
+  }
+  async function save(op: "draft" | "page" | "discard-draft") {
+    const next =
+      op === "discard-draft"
+        ? live
+        : op === "page"
+          ? { ...page, enabled: true }
+          : page;
+    if (
+      op === "discard-draft" &&
+      !window.confirm("Discard all edits since the last publication?")
+    )
+      return;
+    if (await publish(next, op)) {
+      setSaved(next);
+      setDraft(op === "draft");
+      if (op === "page") setLive(next);
+      if (op !== "draft") {
+        setHistory({ past: [], page: next, future: [] });
+        if (!next.sections[selected]) setSelected(sectionOrder(next)[0] || "");
+      }
+    }
+  }
+  useEffect(() => {
+    if (!dirty || props.demo) return;
+    const protect = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", protect);
+    return () => window.removeEventListener("beforeunload", protect);
+  }, [dirty, props.demo]);
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        setFocus(false);
+        setPanel("canvas");
+        setAdding(false);
+      }
+      if (!(e.metaKey || e.ctrlKey) || pending) return;
+      if (e.key.toLowerCase() === "s" && !props.demo) {
         e.preventDefault();
-        if (await publish(page, "page")) setPublished(page);
-      }}
-      className="space-y-5"
-    >
-      <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-white p-3 shadow-sm">
-        <div className="pl-2 text-sm font-medium">
-          {dirty ? "Unpublished changes" : "No unsaved changes"}
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {props.settings && props.links && (
-            <PagePreview
-              industry={props.industry}
-              template={props.template}
-              slug={props.slug}
-              base={`/${props.id}`}
-              page={page}
-              settings={props.settings}
-              links={props.links}
-            />
-          )}
-          <a
-            className="button-light"
-            href={props.publicHref}
-            target="_blank"
-            rel="noreferrer"
-          >
-            View live ↗
+        if (dirty) void save("draft");
+      }
+      if (
+        e.key.toLowerCase() === "z" &&
+        !(
+          e.target instanceof HTMLInputElement ||
+          e.target instanceof HTMLTextAreaElement
+        )
+      ) {
+        e.preventDefault();
+        travel(!e.shiftKey);
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+  function select(key: string) {
+    setSelected(key);
+    setPanel("inspector");
+    setAdding(false);
+  }
+  function labelFor(key: string) {
+    const kind = sectionKind(page, key);
+    const label =
+      sectionDefinition(props.definition, kind)?.label || humanize(kind);
+    const index = order
+      .filter((id) => sectionKind(page, id) === kind)
+      .indexOf(key);
+    return index > 0 ? `${label} ${index + 1}` : label;
+  }
+  function updateSection(patch: (s: SectionData) => SectionData) {
+    setPage((p) =>
+      !p.sections[selected]
+        ? p
+        : {
+            ...p,
+            sections: {
+              ...p.sections,
+              [selected]: patch(p.sections[selected]),
+            },
+          },
+    );
+  }
+  const field = (key: string, value: string) =>
+    updateSection((s) => ({ ...s, fields: { ...s.fields, [key]: value } }));
+  function insert(kind: string, before?: string) {
+    const id = `copy-${crypto.randomUUID()}`;
+    setPage((p) => insertBlock(p, kind, id, before));
+    select(id);
+  }
+  function resetDrag() {
+    setTarget("");
+    setDragged("");
+  }
+  function dropOn(key: string) {
+    if (!dragged || pending) return;
+    if (Object.hasOwn(blocks, dragged)) insert(dragged, key);
+    else {
+      setPage((p) => reorderSection(p, dragged, key));
+      select(dragged);
+    }
+    resetDrag();
+  }
+  const previewLinks = props.links.map((link) =>
+    link.href === props.publicHref ? { ...link, title: page.title } : link,
+  );
+  if (!props.post && !previewLinks.some((l) => l.href === props.publicHref))
+    previewLinks.push({ href: props.publicHref, title: page.title });
+  return (
+    <div className="editor" data-panel={panel} data-focus={focus}>
+      <header className="editor-top">
+        <div className="flex min-w-0 items-center gap-2">
+          <a href={props.base} className="tool" aria-label="Back" title="Back">
+            <ChevronLeft size={19} />
           </a>
-          <button type="submit" className="button" disabled={pending || !dirty}>
-            {pending ? "Updating…" : "Update"}
-          </button>
+          <span className="hidden max-w-36 truncate font-semibold lg:block">
+            {props.demo ? "Playground" : props.settings.name}
+          </span>
+          <span className="hidden text-zinc-300 lg:block">/</span>
+          <label className="relative flex min-w-0 items-center">
+            <select
+              className="max-w-32 cursor-pointer appearance-none truncate rounded-md py-2 pr-5 pl-1 font-medium hover:bg-paper"
+              aria-label="Switch page"
+              value={props.slug}
+              onChange={(e) =>
+                window.location.assign(
+                  props.demo
+                    ? `/preview?industry=${props.industry}&template=${props.template}&page=${e.target.value}`
+                    : `${props.base}/edit/${e.target.value}`,
+                )
+              }
+            >
+              {props.pages.map((p) => (
+                <option key={p.slug} value={p.slug}>
+                  {p.title}
+                </option>
+              ))}
+            </select>
+            <ChevronDown
+              size={13}
+              className="pointer-events-none absolute right-1"
+            />
+          </label>
+          <div className="hidden gap-1 border-l border-line pl-2 md:flex">
+            <button
+              type="button"
+              className="tool"
+              aria-label="Undo"
+              title="Undo"
+              disabled={!past.length || pending}
+              onClick={() => travel(true)}
+            >
+              <Undo2 size={16} />
+            </button>
+            <button
+              type="button"
+              className="tool"
+              aria-label="Redo"
+              title="Redo"
+              disabled={!future.length || pending}
+              onClick={() => travel(false)}
+            >
+              <Redo2 size={16} />
+            </button>
+          </div>
         </div>
-      </div>
+        <Devices device={device} change={setDevice} />
+        <div className="flex items-center justify-end gap-2">
+          <output className="mr-1 hidden items-center gap-1 text-xs text-muted xl:flex">
+            {!dirty && notice && <Check size={13} />}
+            {props.demo
+              ? "Sample site"
+              : dirty
+                ? "Unsaved"
+                : notice ||
+                  (draft
+                    ? "Draft saved"
+                    : live.enabled
+                      ? "Live"
+                      : "Unpublished")}
+          </output>
+          <button
+            type="button"
+            className="tool"
+            title={focus ? "Exit preview" : "Responsive preview"}
+            aria-label={focus ? "Exit preview" : "Responsive preview"}
+            aria-pressed={focus}
+            onClick={() => setFocus(!focus)}
+          >
+            {focus ? <X size={18} /> : <MonitorPlay size={18} />}
+          </button>
+          {props.demo ? (
+            <a
+              className="button"
+              download={`${props.slug}.json`}
+              href={`data:application/json;charset=utf-8,${encodeURIComponent(JSON.stringify(page, null, 2))}`}
+            >
+              <Download size={15} />
+              Export JSON
+            </a>
+          ) : (
+            <>
+              <button
+                type="button"
+                className="button-light"
+                onClick={() => void save("draft")}
+                disabled={pending || !dirty}
+              >
+                {draft && !dirty ? "Draft saved" : "Save draft"}
+              </button>
+              <button
+                type="button"
+                className="button"
+                disabled={!canPublish || pending}
+                onClick={() => void save("page")}
+              >
+                {pending ? "Saving…" : "Publish"}
+              </button>
+            </>
+          )}
+        </div>
+      </header>
       {error && (
-        <p role="alert" className="notice text-red-800">
+        <p className="editor-error" role="alert">
           {error}
         </p>
       )}
-      {notice && !dirty && <output className="notice block">{notice}</output>}
-      <div className="grid items-start gap-5 lg:grid-cols-[18rem_minmax(0,1fr)]">
-        <div className="panel">
-          <h2 className="font-semibold">Sections</h2>
-          <p className="mb-3 mt-1 text-xs leading-5 text-muted">
-            Drag the handle or use the arrows to reorder. Changes go live only
-            after Update.
-          </p>
-          {order.length ? (
-            <ul className="space-y-1">
-              {order.map((key, index) => (
-                <li
-                  key={key}
-                  className={
-                    "flex items-center gap-1 rounded-lg p-1 " +
-                    (selected === key ? "bg-paper" : "") +
-                    (dragged === key ? " opacity-60" : "")
-                  }
-                  onDragOver={(e) => {
-                    if (dragged) {
-                      e.preventDefault();
-                      e.dataTransfer.dropEffect = "move";
-                    }
-                  }}
-                  onDrop={(e) => {
+      <div className="mobile-tabs">
+        {["layers", "canvas", "inspector"].map((key) => (
+          <button
+            key={key}
+            type="button"
+            aria-pressed={panel === key}
+            onClick={() => setPanel(key)}
+          >
+            {humanize(key)}
+          </button>
+        ))}
+        <button
+          type="button"
+          disabled={!past.length || pending}
+          aria-label="Undo change"
+          onClick={() => travel(true)}
+        >
+          <Undo2 size={16} />
+        </button>
+        <button
+          type="button"
+          disabled={!future.length || pending}
+          aria-label="Redo change"
+          onClick={() => travel(false)}
+        >
+          <Redo2 size={16} />
+        </button>
+      </div>
+      <div className="editor-body">
+        <aside className="layers editor-side">
+          <div className="flex items-center justify-between">
+            <h2 className="flex items-center gap-2 font-semibold">
+              <Layers3 size={16} />
+              Sections
+            </h2>
+            <button
+              type="button"
+              className="tool"
+              title="Insert section"
+              aria-label="Insert section"
+              aria-expanded={adding}
+              onClick={() => setAdding(!adding)}
+            >
+              {adding ? <X size={17} /> : <Plus size={17} />}
+            </button>
+          </div>
+          {adding && (
+            <div className="my-3 grid grid-cols-2 gap-1.5">
+              {Object.entries(blocks).map(([kind, item]) => {
+                const Icon = blockIcons[kind];
+                return (
+                  <button
+                    key={kind}
+                    type="button"
+                    className="insert-tile"
+                    disabled={pending || order.length >= 100}
+                    draggable={order.length < 100 && !pending}
+                    onDragStart={(e) => {
+                      e.dataTransfer.setData("text/plain", kind);
+                      setDragged(kind);
+                    }}
+                    onDragEnd={resetDrag}
+                    onClick={() => insert(kind)}
+                  >
+                    <Icon size={19} />
+                    {item.label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          <ul className="my-3 space-y-1">
+            {order.map((key, i) => (
+              <li
+                key={key}
+                className={cn("layer-row", target === key && "drop-target")}
+                data-active={selected === key}
+                onDragOver={(e) => {
+                  if (dragged) {
                     e.preventDefault();
-                    const from = e.dataTransfer.getData("text/plain");
-                    if (dragged && dragged === from)
-                      setPage((p) => reorderSection(p, from, key));
-                    setDragged(null);
+                    setTarget(key);
+                  }
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  dropOn(key);
+                }}
+              >
+                <span
+                  aria-hidden
+                  draggable={!pending}
+                  className="cursor-grab text-muted"
+                  title="Drag to reorder"
+                  onDragStart={(e) => {
+                    e.dataTransfer.setData("text/plain", key);
+                    setDragged(key);
+                  }}
+                  onDragEnd={resetDrag}
+                >
+                  <GripVertical size={15} />
+                </span>
+                <button
+                  type="button"
+                  className="flex-1 truncate py-2 text-left font-medium"
+                  aria-pressed={selected === key}
+                  onClick={() => select(key)}
+                >
+                  {labelFor(key)}
+                </button>
+                {!page.sections[key].enabled && <EyeOff size={13} />}
+                <button
+                  type="button"
+                  className="tool"
+                  aria-label={`Move ${labelFor(key)} up`}
+                  disabled={i === 0 || pending}
+                  onClick={() =>
+                    setPage((p) => reorderSection(p, key, order[i - 1]))
+                  }
+                >
+                  <ArrowUp size={13} />
+                </button>
+                <button
+                  type="button"
+                  className="tool"
+                  aria-label={`Move ${labelFor(key)} down`}
+                  disabled={i === order.length - 1 || pending}
+                  onClick={() =>
+                    setPage((p) => reorderSection(p, key, order[i + 1]))
+                  }
+                >
+                  <ArrowDown size={13} />
+                </button>
+              </li>
+            ))}
+          </ul>
+          {!adding && (
+            <button
+              className="button-light w-full"
+              type="button"
+              onClick={() => setAdding(true)}
+            >
+              <Plus size={15} />
+              Add section
+            </button>
+          )}
+          {page.removed?.map((key) => (
+            <button
+              key={key}
+              type="button"
+              disabled={pending || order.length >= 100}
+              className="button-light mt-2 w-full"
+              onClick={() => {
+                setPage((p) => restoreSection(p, key, props.definition));
+                select(key);
+              }}
+            >
+              Restore {humanize(key)}
+            </button>
+          ))}
+          <div className="mt-5 grid gap-2 border-t border-line pt-4">
+            <button
+              type="button"
+              className="side-link"
+              onClick={() => select("")}
+            >
+              <Settings2 size={16} />
+              Page settings
+            </button>
+            {live.enabled && !props.demo && (
+              <a
+                href={props.publicHref}
+                className="side-link"
+                target="_blank"
+                rel="noreferrer"
+              >
+                <ExternalLink size={16} />
+                Open live page
+              </a>
+            )}
+            {draft && (
+              <button
+                type="button"
+                className="side-link"
+                disabled={pending}
+                onClick={() => void save("discard-draft")}
+              >
+                Discard draft
+              </button>
+            )}
+            {props.demo && (
+              <p className="text-xs leading-5 text-muted">
+                Try the tools here. Export your edits before leaving this sample
+                page.
+              </p>
+            )}
+          </div>
+        </aside>
+        <main className="editor-stage">
+          <div className="flex items-center justify-center gap-2 pb-3 text-xs text-muted">
+            <LayoutTemplate size={14} />
+            {["Desktop · 1200", "Tablet · 768", "Phone · 390"][device]} px
+          </div>
+          <div className="relative min-h-0 flex-1">
+            {order.some((id) => visible(page.sections[id])) ? (
+              <PagePreview
+                {...props}
+                page={page}
+                device={device}
+                base={`/${props.id}`}
+                links={previewLinks}
+                current={props.publicHref}
+                selected={focus ? undefined : selected}
+                select={focus ? undefined : select}
+                dropOn={dragged ? dropOn : undefined}
+              />
+            ) : (
+              <div className="grid h-full place-content-center justify-items-center gap-4 rounded-md bg-white">
+                <FileText size={32} className="text-muted" />
+                <h2 className="text-lg font-semibold">Start with a section</h2>
+                <button
+                  type="button"
+                  className="button"
+                  onClick={() => {
+                    setFocus(false);
+                    setPanel("layers");
+                    setAdding(true);
                   }}
                 >
-                  <span
-                    draggable={!pending}
-                    onDragStart={(e) => {
-                      setDragged(key);
-                      e.dataTransfer.effectAllowed = "move";
-                      e.dataTransfer.setData("text/plain", key);
-                    }}
-                    onDragEnd={() => setDragged(null)}
-                    className="cursor-grab select-none px-1 text-muted"
-                    title="Drag to reorder"
-                    aria-hidden
-                  >
-                    ⋮⋮
-                  </span>
-                  <button
-                    type="button"
-                    className="flex flex-1 items-center justify-between gap-1 rounded-md px-1 py-2 text-left text-sm font-medium"
-                    onClick={() => setSelected(key)}
-                    aria-pressed={selected === key}
-                  >
-                    {labelFor(key)}
-                    <span className="text-xs text-muted">
-                      {page.sections[key].enabled ? "On" : "Off"}
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    className="p-1 text-sm disabled:opacity-25"
-                    aria-label={`Move ${labelFor(key)} up`}
-                    disabled={index === 0 || pending}
-                    onClick={() => move(key, -1)}
-                  >
-                    ↑
-                  </button>
-                  <button
-                    type="button"
-                    className="p-1 text-sm disabled:opacity-25"
-                    aria-label={`Move ${labelFor(key)} down`}
-                    disabled={index === order.length - 1 || pending}
-                    onClick={() => move(key, 1)}
-                  >
-                    ↓
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-sm text-muted">No sections on this page.</p>
-          )}
-          {!!page.removed?.length && (
-            <div className="mt-4 border-t border-line pt-3">
-              <p className="eyebrow">Add back a section</p>
-              <div className="mt-2 flex flex-wrap gap-1">
-                {page.removed.map((key) => (
-                  <button
-                    key={key}
-                    type="button"
-                    className="button-light px-3 py-1.5 text-xs"
-                    disabled={pending}
-                    onClick={() => {
-                      setPage((p) => restoreSection(p, key, props.definition));
-                      setSelected(key);
-                    }}
-                  >
-                    + {props.definition.sections[key]?.label || humanize(key)}
-                  </button>
-                ))}
+                  Add section
+                </button>
               </div>
-            </div>
-          )}
-        </div>
-        <div className="space-y-5">
-          <fieldset className="panel space-y-4" disabled={pending}>
-            <h2 className="font-semibold">Page details</h2>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <label className="text-sm font-medium">
-                Page title
-                <input
-                  className="control mt-2"
-                  required
-                  maxLength={80}
-                  value={page.title}
-                  onChange={(e) =>
-                    setPage((p) => ({ ...p, title: e.target.value }))
-                  }
-                />
-              </label>
-              <label className="text-sm font-medium">
-                Search description
-                <input
-                  className="control mt-2"
-                  maxLength={300}
-                  value={page.description}
-                  onChange={(e) =>
-                    setPage((p) => ({ ...p, description: e.target.value }))
-                  }
-                />
-              </label>
-            </div>
-            <label className="flex items-center gap-2 text-sm font-medium">
-              <input
-                className="size-4 accent-[#41622f]"
-                type="checkbox"
-                checked={page.enabled}
-                disabled={props.slug === "home"}
-                onChange={(e) =>
-                  setPage((p) => ({ ...p, enabled: e.target.checked }))
-                }
-              />{" "}
-              {props.slug === "home"
-                ? "Home is always published"
-                : "Show this page on the live site"}
-            </label>
-          </fieldset>
-          {section && spec && (
-            <fieldset className="panel space-y-5" disabled={pending}>
-              <div className="flex flex-wrap justify-between gap-3">
-                <div>
-                  <p className="eyebrow">Section content</p>
-                  <h2 className="mt-1 text-xl font-semibold">
+            )}
+          </div>
+        </main>
+        <aside className="inspector editor-side">
+          <fieldset className="min-w-0 space-y-4" disabled={pending}>
+            {section && spec ? (
+              <div key={selected} className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <h2 className="flex min-w-0 items-center gap-2 font-semibold">
+                    <SlidersHorizontal size={16} />
                     {labelFor(selected)}
                   </h2>
+                  <div className="flex">
+                    <button
+                      type="button"
+                      className="tool"
+                      aria-label={
+                        section.enabled ? "Hide section" : "Show section"
+                      }
+                      title={section.enabled ? "Hide section" : "Show section"}
+                      onClick={() =>
+                        updateSection((s) => ({ ...s, enabled: !s.enabled }))
+                      }
+                    >
+                      {section.enabled ? (
+                        <Eye size={16} />
+                      ) : (
+                        <EyeOff size={16} />
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      className="tool"
+                      title="Duplicate section"
+                      aria-label="Duplicate section"
+                      disabled={order.length >= 100}
+                      onClick={() => {
+                        const id = `copy-${crypto.randomUUID()}`;
+                        setPage((p) => duplicateSection(p, selected, id));
+                        select(id);
+                      }}
+                    >
+                      <Copy size={15} />
+                    </button>
+                    <button
+                      type="button"
+                      className="tool"
+                      title="Delete section"
+                      aria-label="Delete section"
+                      onClick={() => {
+                        setPage((p) => removeSection(p, selected));
+                        setSelected(order[indexAfter(order, selected)] || "");
+                      }}
+                    >
+                      <Trash2 size={15} />
+                    </button>
+                  </div>
                 </div>
-                <label className="flex items-center gap-2 text-sm font-medium">
-                  <input
-                    className="size-4 accent-[#41622f]"
-                    type="checkbox"
-                    checked={section.enabled}
-                    onChange={(e) => {
-                      const enabled = e.target.checked;
-                      updateSection((s) => ({ ...s, enabled }));
-                    }}
-                  />{" "}
-                  Show section
-                </label>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  className="button-light py-1.5"
-                  disabled={pending || order.length >= 100}
-                  onClick={() => {
-                    const key = `copy-${crypto.randomUUID()}`;
-                    setPage((p) => duplicateSection(p, selected, key));
-                    setSelected(key);
-                  }}
-                >
-                  Duplicate section
-                </button>
-                <button
-                  type="button"
-                  className="button-light py-1.5 text-red-800"
-                  disabled={pending}
-                  onClick={() => {
-                    const next = order[indexAfter(order, selected)] || "";
-                    setPage((p) => removeSection(p, selected));
-                    setSelected(next);
-                  }}
-                >
-                  Delete section
-                </button>
-              </div>
-              {section.enabled &&
-                !Object.values(section.fields).some((v) => v.trim()) && (
+                {!visible(section) && (
                   <p className="notice">
-                    Empty sections stay hidden, even when switched on.
+                    {section.enabled
+                      ? "Add content to show this section."
+                      : "This section is hidden."}
                   </p>
                 )}
-              {Object.entries(spec.fields).map(([key, type]) => {
-                const label = humanize(key),
-                  value = section.fields[key] || "";
-                if (type === "image")
-                  return (
-                    <ImageField
-                      key={`${selected}:${key}`}
-                      label={label}
-                      value={value}
-                      industry={props.industry}
-                      id={props.id}
-                      change={(url) => field(key, url)}
-                      disabled={pending}
-                    />
-                  );
-                if (type === "textarea")
+                {Object.entries(spec.fields).map(([key, type]) => {
+                  const label = humanize(key),
+                    value = section.fields[key] || "";
+                  if (type === "image")
+                    return (
+                      <ImageField
+                        key={`${selected}:${key}`}
+                        label={label}
+                        value={value}
+                        industry={props.industry}
+                        id={props.id}
+                        change={(url) => field(key, url)}
+                        disabled={pending}
+                        urlOnly={props.demo}
+                      />
+                    );
+                  if (type === "color")
+                    return (
+                      <div key={key} className="space-y-2">
+                        <label className="block font-medium" htmlFor={key}>
+                          {label}
+                        </label>
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="color"
+                            aria-label={`Choose ${label}`}
+                            className="size-9 shrink-0 cursor-pointer rounded-md border border-line p-1"
+                            value={
+                              /^#[0-9a-f]{6}$/i.test(value) ? value : "#ffffff"
+                            }
+                            onChange={(e) => field(key, e.target.value)}
+                          />
+                          <input
+                            id={key}
+                            className="control"
+                            maxLength={7}
+                            placeholder="Default"
+                            value={value}
+                            onChange={(e) => field(key, e.target.value)}
+                          />
+                          <button
+                            type="button"
+                            className="tool"
+                            title="Reset color"
+                            aria-label="Reset color"
+                            disabled={!value}
+                            onClick={() => field(key, "")}
+                          >
+                            <X size={14} />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  if (type === "textarea")
+                    return (
+                      <label key={key} className="block text-sm font-medium">
+                        {label}
+                        <textarea
+                          className="control mt-2"
+                          rows={4}
+                          maxLength={5000}
+                          value={value}
+                          onChange={(e) => field(key, e.target.value)}
+                        />
+                      </label>
+                    );
                   return (
                     <label key={key} className="block text-sm font-medium">
                       {label}
-                      <textarea
+                      <input
                         className="control mt-2"
-                        rows={4}
-                        maxLength={5000}
+                        placeholder={
+                          type === "url" ? "/services or https://…" : undefined
+                        }
+                        maxLength={type === "url" ? 2048 : 5000}
                         value={value}
                         onChange={(e) => field(key, e.target.value)}
                       />
                     </label>
                   );
-                return (
-                  <label key={key} className="block text-sm font-medium">
-                    {label}
-                    <input
-                      className="control mt-2"
-                      placeholder={
-                        type === "url"
-                          ? "/services or https://…"
-                          : type === "color"
-                            ? "#aabbcc, or blank for default"
-                            : undefined
-                      }
-                      pattern={type === "color" ? "#[0-9a-fA-F]{6}" : undefined}
-                      maxLength={type === "url" ? 2048 : 5000}
-                      value={value}
-                      onChange={(e) => field(key, e.target.value)}
-                    />
-                  </label>
-                );
-              })}
-              <div className="space-y-3 border-t border-line pt-5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="font-semibold">Appearance</h3>
-                  <label className="flex items-center gap-2 text-xs font-semibold">
-                    Apply to
-                    <select
-                      className="control w-auto"
-                      value={styled}
-                      onChange={(e) =>
-                        setStyled(e.target.value as typeof styled)
-                      }
-                    >
-                      {styleTargets.map((t) => (
-                        <option key={t} value={t}>
-                          {humanize(t)}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                </div>
-                {styled === "heading" && (
-                  <div className="overflow-hidden rounded-xl bg-paper p-4">
-                    <p
-                      className={cn(
-                        "break-words text-xl font-semibold",
-                        section.styles.heading,
-                      )}
-                    >
-                      {section.fields.heading || "Heading preview"}
-                    </p>
+                })}
+                <div className="space-y-3 border-t border-line pt-5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="font-semibold">Appearance</h3>
+                    <label className="flex items-center gap-2 text-xs font-semibold">
+                      Apply to
+                      <select
+                        className="control w-auto"
+                        value={styled}
+                        onChange={(e) =>
+                          setStyled(e.target.value as typeof styled)
+                        }
+                      >
+                        {styleTargets.map((t) => (
+                          <option key={t} value={t}>
+                            {humanize(t)}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
                   </div>
-                )}
-                <div className="grid gap-3 sm:grid-cols-2">
-                  {Object.entries(styleOptions).map(([label, choices]) => {
-                    const classes = (section.styles[styled] || "")
-                      .split(/\s+/)
-                      .filter(Boolean);
-                    const values: readonly string[] = choices;
-                    return (
-                      <label className="text-xs font-medium" key={label}>
-                        {label}
-                        <select
-                          className="control mt-1"
-                          value={classes.find((c) => values.includes(c)) || ""}
-                          onChange={(e) => {
-                            const next = [
-                              ...classes.filter((c) => !values.includes(c)),
-                              e.target.value,
-                            ]
-                              .filter(Boolean)
-                              .join(" ");
-                            updateSection((s) => ({
-                              ...s,
-                              styles: { ...s.styles, [styled]: next },
-                            }));
-                          }}
-                        >
-                          <option value="">Template default</option>
-                          {choices.map((option) => (
-                            <option key={option} value={option}>
-                              {option}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                    );
-                  })}
+
+                  <div className="grid grid-cols-2 gap-2">
+                    {Object.entries(styleOptions).map(([label, choices]) => {
+                      const classes = (section.styles[styled] || "")
+                        .split(/\s+/)
+                        .filter(Boolean);
+                      const values: readonly string[] = choices;
+                      return (
+                        <label className="text-xs font-medium" key={label}>
+                          {label}
+                          <select
+                            className="control mt-1"
+                            value={
+                              classes.find((c) => values.includes(c)) || ""
+                            }
+                            onChange={(e) => {
+                              const next = [
+                                ...classes.filter((c) => !values.includes(c)),
+                                e.target.value,
+                              ]
+                                .filter(Boolean)
+                                .join(" ");
+                              updateSection((s) => ({
+                                ...s,
+                                styles: { ...s.styles, [styled]: next },
+                              }));
+                            }}
+                          >
+                            <option value="">Default</option>
+                            {choices.map((option) => (
+                              <option key={option} value={option}>
+                                {humanize(
+                                  option.replace(
+                                    /^(font|text|bg|rounded|border|shadow|p|mt|min-h)-/,
+                                    "",
+                                  ),
+                                )}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
-            </fieldset>
-          )}
-        </div>
+            ) : (
+              <>
+                <h2 className="font-semibold">Page settings</h2>
+                <label className="block font-medium">
+                  Page title
+                  <input
+                    className="control mt-2"
+                    value={page.title}
+                    maxLength={80}
+                    required
+                    onChange={(e) =>
+                      setPage((p) => ({ ...p, title: e.target.value }))
+                    }
+                  />
+                </label>
+                <label className="block font-medium">
+                  Search description
+                  <textarea
+                    className="control mt-2"
+                    rows={5}
+                    value={page.description}
+                    maxLength={300}
+                    onChange={(e) =>
+                      setPage((p) => ({ ...p, description: e.target.value }))
+                    }
+                  />
+                </label>
+                <p className="text-muted">
+                  Use the dashboard to hide a published page.
+                </p>
+              </>
+            )}
+          </fieldset>
+        </aside>
       </div>
-    </form>
+    </div>
   );
 }
 

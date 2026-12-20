@@ -1,56 +1,66 @@
-import { type RenderProps, sectionOrder, visible } from "@/lib/model";
+import { Block, isBlock } from "@/components/blocks";
+import {
+  type RenderProps,
+  sectionKind,
+  sectionOrder,
+  visible,
+} from "@/lib/model";
 import { cn } from "@/lib/utils";
 
-export default function Services({ page }: RenderProps) {
-  const intro = page.sections.intro;
+export default function Services({ page, links, base }: RenderProps) {
   return (
-    <main id="content" className="mx-auto w-full max-w-7xl px-6 py-20 sm:px-12">
+    <main id="content">
       {sectionOrder(page).map((key) => {
+        if (isBlock(page, key))
+          return (
+            <Block key={key} id={key} page={page} links={links} base={base} />
+          );
         const data = page.sections[key];
         if (!visible(data)) return null;
-        if (key === "intro")
-          return (
-            <section
-              key={key}
-              className={cn("max-w-2xl", intro.styles.section)}
-            >
-              <h1
-                className={cn(
-                  "text-6xl font-semibold tracking-tight",
-                  intro.styles.heading,
-                )}
-              >
-                {intro.fields.heading}
-              </h1>
-              <p
-                className={cn(
-                  "mt-6 whitespace-pre-line text-xl leading-8",
-                  intro.styles.body,
-                )}
-              >
-                {intro.fields.body}
-              </p>
-            </section>
-          );
+        const intro = sectionKind(page, key) === "intro",
+          Heading = key === "intro" ? "h1" : "h2";
         return (
           <section
             key={key}
+            id={key}
             className={cn(
-              "mt-5 max-w-4xl rounded-2xl border border-black/10 bg-white p-8",
+              "relative isolate border-b border-black/10 px-6 py-12 sm:px-14",
+              intro && "bg-zinc-950 py-24 text-white",
               data.styles.section,
             )}
           >
-            <h2 className={cn("text-2xl font-semibold", data.styles.heading)}>
-              {data.fields.heading}
-            </h2>
-            <p
+            {intro && (
+              <img
+                src="/assets/exterior.webp"
+                className="absolute inset-0 -z-10 size-full object-cover opacity-40"
+                alt=""
+              />
+            )}
+            <div
               className={cn(
-                "mt-4 whitespace-pre-line leading-7 text-[#45564c]",
-                data.styles.body,
+                "mx-auto max-w-6xl",
+                !intro && "grid gap-4 md:grid-cols-2",
               )}
             >
-              {data.fields.body}
-            </p>
+              <Heading
+                className={cn(
+                  "text-3xl font-semibold tracking-[-.05em]",
+                  intro && "max-w-[13ch] text-6xl leading-none sm:text-8xl",
+                  data.styles.heading,
+                )}
+              >
+                {data.fields.heading}
+              </Heading>
+              <p
+                className={cn(
+                  "max-w-lg whitespace-pre-line text-lg leading-relaxed opacity-80",
+                  intro && "mt-6",
+                  data.styles.body,
+                )}
+              >
+                {data.fields.body}
+              </p>
+            </div>
           </section>
         );
       })}

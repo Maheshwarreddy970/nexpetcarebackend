@@ -10,6 +10,7 @@ export function ImageField({
   id,
   change,
   disabled,
+  urlOnly,
 }: {
   label: string;
   value: string;
@@ -17,6 +18,7 @@ export function ImageField({
   id: string;
   change: (url: string) => void;
   disabled?: boolean;
+  urlOnly?: boolean;
 }) {
   const picker = useRef<HTMLInputElement>(null);
   const [status, setStatus] = useState("");
@@ -41,7 +43,7 @@ export function ImageField({
       const result = await response.json();
       if (!response.ok) throw new Error(result.error);
       change(result.url);
-      setStatus("Image ready. Click Update to publish it.");
+      setStatus("Image ready. Publish to apply it.");
     } catch (e) {
       setError(messageFor(e));
     } finally {
@@ -63,32 +65,43 @@ export function ImageField({
           onChange={(e) => change(e.target.value)}
         />
       </label>
-      {/* biome-ignore lint/a11y/noStaticElementInteractions: The file picker below is the keyboard alternative to dropping a file. */}
-      <div
-        className="rounded-xl border border-dashed border-line p-3 text-sm text-muted"
-        onDragOver={(e) => e.preventDefault()}
-        onDrop={(e) => {
-          e.preventDefault();
-          void upload(e.dataTransfer.files[0]);
-        }}
-      >
-        <input
-          type="file"
-          ref={picker}
-          hidden
-          accept="image/jpeg,image/png,image/webp,image/avif,image/gif"
-          onChange={(e) => void upload(e.target.files?.[0])}
+      {value.startsWith("https://") && (
+        <img
+          src={value}
+          alt=""
+          className="h-28 w-full rounded-lg object-cover"
         />
-        <button
-          type="button"
-          className="button-light py-1.5"
-          disabled={disabled || busy}
-          onClick={() => picker.current?.click()}
-        >
-          {busy ? "Uploading…" : "Choose image"}
-        </button>
-        <span className="ml-3">or drop one here</span>
-      </div>
+      )}
+      {!urlOnly && (
+        <>
+          {/* biome-ignore lint/a11y/noStaticElementInteractions: The file picker below is the keyboard alternative to dropping a file. */}
+          <div
+            className="rounded-xl border border-dashed border-line p-3 text-sm text-muted"
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={(e) => {
+              e.preventDefault();
+              void upload(e.dataTransfer.files[0]);
+            }}
+          >
+            <input
+              type="file"
+              ref={picker}
+              hidden
+              accept="image/jpeg,image/png,image/webp,image/avif,image/gif"
+              onChange={(e) => void upload(e.target.files?.[0])}
+            />
+            <button
+              type="button"
+              className="button-light py-1.5"
+              disabled={disabled || busy}
+              onClick={() => picker.current?.click()}
+            >
+              {busy ? "Uploading…" : "Choose image"}
+            </button>
+            <span className="ml-3">or drop one here</span>
+          </div>
+        </>
+      )}
       {status && <output className="block text-xs text-muted">{status}</output>}
       {error && (
         <p role="alert" className="text-xs text-red-700">

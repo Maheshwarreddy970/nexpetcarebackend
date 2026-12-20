@@ -1,6 +1,6 @@
 import "server-only";
 import { unstable_cache, revalidateTag } from "next/cache";
-import { readDomain, readSite } from "@/lib/store";
+import { readDomain, readSite, storeScope } from "@/lib/store";
 
 export function publishedSite(id: string) {
   return unstable_cache(
@@ -20,19 +20,28 @@ export function publishedSite(id: string) {
         industry,
         template,
         settings,
-        templates,
+        templates: { [template]: templates[template] },
+        custom: Object.fromEntries(
+          Object.entries(site.custom ?? {}).filter(
+            ([, item]) => item.page.enabled,
+          ),
+        ),
         domain: domain?.verified ? domain.host : null,
       };
     },
-    ["ownable-site-v1", id],
+    ["ownable-site-v2", storeScope(), id],
     { tags: [`site:${id}`], revalidate: 300 },
   )();
 }
 export function publishedDomain(host: string) {
-  return unstable_cache(() => readDomain(host), ["ownable-domain-v1", host], {
-    tags: [`domain:${host}`],
-    revalidate: 300,
-  })();
+  return unstable_cache(
+    () => readDomain(host),
+    ["ownable-domain-v1", storeScope(), host],
+    {
+      tags: [`domain:${host}`],
+      revalidate: 300,
+    },
+  )();
 }
 export function invalidateSite(id: string, ...hosts: (string | undefined)[]) {
   revalidateTag(`site:${id}`, { expire: 0 });

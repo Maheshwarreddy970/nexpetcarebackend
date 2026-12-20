@@ -1,3 +1,4 @@
+import { Block, isBlock } from "@/components/blocks";
 import {
   type RenderProps,
   sectionKind,
@@ -11,6 +12,10 @@ export default function Home({ page, settings, base, links }: RenderProps) {
   return (
     <main id="content" className="bg-[#f8f5ed] text-[#2d3226]">
       {sectionOrder(page).map((key) => {
+        if (isBlock(page, key))
+          return (
+            <Block key={key} id={key} page={page} links={links} base={base} />
+          );
         const data = page.sections[key],
           kind = sectionKind(page, key);
         if (!visible(data)) return null;
@@ -25,6 +30,7 @@ export default function Home({ page, settings, base, links }: RenderProps) {
             : "";
         return (
           <section
+            id={key}
             key={key}
             className={cn(
               "border-b border-black/10",
@@ -79,28 +85,15 @@ export default function Home({ page, settings, base, links }: RenderProps) {
                   </a>
                 )}
               </div>
-              {data.fields.image ? (
+              {(data.fields.image || hero || kind === "projects") && (
                 <img
                   alt={hero ? settings.name : ""}
-                  src={data.fields.image}
+                  src={data.fields.image || "/assets/house.webp"}
                   className={cn(
                     "aspect-[5/4] w-full rounded-lg object-cover",
                     data.styles.image,
                   )}
                 />
-              ) : (
-                (hero || kind === "projects") && (
-                  <div
-                    aria-hidden
-                    className="relative aspect-[5/4] overflow-hidden rounded-lg bg-[#b6aa90]"
-                  >
-                    <div className="absolute inset-x-7 bottom-0 top-12 -skew-y-12 border-[14px] border-[#ece3cf] bg-[#59634e]" />
-                    <div className="absolute inset-x-0 bottom-0 h-1/4 bg-[#564c3a]" />
-                    <div className="absolute right-5 top-5 text-xs font-bold tracking-[.2em]">
-                      01 / OUTDOORS
-                    </div>
-                  </div>
-                )
               )}
             </div>
           </section>
