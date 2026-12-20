@@ -120,6 +120,7 @@ export function PageEditor(props: Props) {
   }
   return (
     <form
+      method="post"
       onSubmit={async (e) => {
         e.preventDefault();
         if (await publish(page, "page")) setPublished(page);
@@ -494,6 +495,7 @@ export function JsonEditor(props: Props) {
   const dirty = text !== saved;
   return (
     <form
+      method="post"
       className="panel space-y-4"
       onSubmit={async (e) => {
         e.preventDefault();

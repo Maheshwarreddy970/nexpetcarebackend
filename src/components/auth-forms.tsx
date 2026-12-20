@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
-import { manage, messageFor } from "./client-api";
+import { useRef, useState, type FormEvent } from "react";
+import { manage, messageFor, useHydrated } from "./client-api";
 
 export function SignIn({
   owner,
@@ -10,14 +10,14 @@ export function SignIn({
   owner?: { industry: string; id: string };
   demo?: boolean;
 }) {
+  const hydrated = useHydrated();
+  const secretInput = useRef<HTMLInputElement>(null);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending) return;
-    const secret = String(
-      new FormData(event.currentTarget).get("secret") || "",
-    );
+    if (!hydrated || pending) return;
+    const secret = secretInput.current?.value || "";
     setError("");
     setPending(true);
     try {
@@ -33,7 +33,11 @@ export function SignIn({
     }
   }
   return (
-    <form onSubmit={submit} className="panel mx-auto mt-12 max-w-md space-y-5">
+    <form
+      method="post"
+      onSubmit={submit}
+      className="panel mx-auto mt-12 max-w-md space-y-5"
+    >
       <div>
         <p className="eyebrow">
           {owner ? "Client workspace" : "Restricted workspace"}
@@ -47,7 +51,7 @@ export function SignIn({
         <input
           className="control mt-2"
           type="password"
-          name="secret"
+          ref={secretInput}
           autoComplete="current-password"
           maxLength={512}
           required
@@ -63,7 +67,11 @@ export function SignIn({
           {error}
         </p>
       )}
-      <button type="submit" className="button w-full" disabled={pending}>
+      <button
+        type="submit"
+        className="button w-full"
+        disabled={!hydrated || pending}
+      >
         {pending ? "Signing in…" : "Sign in"}
       </button>
     </form>

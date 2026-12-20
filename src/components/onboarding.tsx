@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { humanize, slugify } from "@/lib/model";
-import { manage, messageFor } from "./client-api";
+import { manage, messageFor, useHydrated } from "./client-api";
 
 type Choice = {
   industry: string;
@@ -12,6 +12,7 @@ type Choice = {
   count: number;
 };
 export function Onboarding({ choices }: { choices: Choice[] }) {
+  const hydrated = useHydrated();
   const [industry, setIndustry] = useState(choices[0]?.industry || "");
   const [choice, setChoice] = useState(choices[0]?.slug || "");
   const [name, setName] = useState("");
@@ -24,7 +25,7 @@ export function Onboarding({ choices }: { choices: Choice[] }) {
   } | null>(null);
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (pending || created) return;
+    if (!hydrated || pending || created) return;
     const email = String(new FormData(e.currentTarget).get("email") || "");
     setPending(true);
     setError("");
@@ -65,7 +66,7 @@ export function Onboarding({ choices }: { choices: Choice[] }) {
       </div>
     );
   return (
-    <form className="panel space-y-6" onSubmit={submit}>
+    <form method="post" className="panel space-y-6" onSubmit={submit}>
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="text-sm font-medium">
           Business name
@@ -162,7 +163,11 @@ export function Onboarding({ choices }: { choices: Choice[] }) {
           {error}
         </p>
       )}
-      <button type="submit" className="button" disabled={pending || !choice}>
+      <button
+        type="submit"
+        className="button"
+        disabled={!hydrated || pending || !choice}
+      >
         {pending ? "Creating website…" : "Create website ↗"}
       </button>
     </form>

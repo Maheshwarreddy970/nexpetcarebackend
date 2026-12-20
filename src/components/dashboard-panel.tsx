@@ -263,7 +263,7 @@ export function DashboardPanel(props: Props) {
         </section>
       </div>
       <div className="grid items-start gap-5 lg:grid-cols-2">
-        <form className="panel space-y-4" onSubmit={saveSettings}>
+        <form method="post" className="panel space-y-4" onSubmit={saveSettings}>
           <div>
             <p className="eyebrow">All pages</p>
             <h2 className="mt-1 text-xl font-semibold">Business details</h2>
@@ -400,6 +400,7 @@ export function DashboardPanel(props: Props) {
               </div>
             ) : (
               <form
+                method="post"
                 className="mt-3 space-y-3"
                 onSubmit={(e) => {
                   e.preventDefault();

@@ -1,3 +1,14 @@
+import { useSyncExternalStore } from "react";
+
+const noopSubscribe = () => () => {};
+const clientSnapshot = () => true;
+const serverSnapshot = () => false;
+
+// Do not allow a native form submission while the app is still hydrating.
+export function useHydrated() {
+  return useSyncExternalStore(noopSubscribe, clientSnapshot, serverSnapshot);
+}
+
 export async function manage(data: Record<string, unknown>) {
   const response = await fetch("/api/manage", {
     method: "POST",
