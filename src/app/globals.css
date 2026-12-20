@@ -1,26 +1,43 @@
 @import "tailwindcss";
+@source inline("text-sm text-base text-lg text-xl text-2xl text-4xl text-5xl font-normal font-medium font-semibold font-bold font-extrabold font-sans font-serif font-mono text-left text-center text-right rounded-none rounded-md rounded-xl rounded-2xl rounded-full shadow-none shadow-sm shadow-md shadow-xl border border-0 border-2 p-0 p-4 p-8 p-12 p-16 mt-0 mt-4 mt-8 mt-12 mt-16 min-h-0 min-h-48 min-h-72 min-h-96");
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+@theme {
+  --color-ink: #17241c;
+  --color-muted: #526057;
+  --color-line: #dce2da;
+  --color-paper: #f4f6ee;
+  --color-lime: #c9f28b;
+  --font-sans: Inter, ui-sans-serif, system-ui, sans-serif;
 }
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+}
+button:enabled {
+  cursor: pointer;
+}
+:focus-visible {
+  outline: 2px solid #527d38;
+  outline-offset: 3px;
+}
+@layer components {
+  .control {
+    @apply w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm text-ink shadow-xs placeholder:text-muted/70;
+  }
+  .button {
+    @apply inline-flex items-center justify-center gap-2 rounded-full bg-ink px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#2d4935] disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .button-light {
+    @apply inline-flex items-center justify-center gap-2 rounded-full border border-line bg-white px-5 py-2.5 text-sm font-semibold text-ink transition hover:bg-paper disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .panel {
+    @apply rounded-[1.4rem] border border-line bg-white p-5 sm:p-7;
+  }
+  .eyebrow {
+    @apply text-[.67rem] font-bold uppercase tracking-[.20em] text-muted;
+  }
+  .notice {
+    @apply rounded-xl border border-line bg-paper px-4 py-3 text-sm text-ink;
+  }
 }
