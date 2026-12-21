@@ -5,6 +5,7 @@ import {
   draftKey,
   pagePath,
   reconcilePage,
+  starterPage,
   type Site,
   type Template,
 } from "./model";
@@ -37,6 +38,35 @@ export function templateFor(industry: string, slug: string) {
 export function getPage(template: Template, slug: string) {
   return Object.hasOwn(template.pages, slug) ? template.pages[slug] : undefined;
 }
+// Public sample data is derived from the template, never from a client site.
+export function sampleSite(template: Template) {
+  const pages = Object.keys(template.pages).map((slug) => {
+    const { title, enabled } = starterPage(template, slug);
+    return { slug, title, enabled };
+  });
+  return {
+    pages,
+    settings: {
+      name:
+        template.slug === "alpine"
+          ? "Wayfare"
+          : template.slug === "craft"
+            ? "Fieldwork"
+            : template.industry === "auto-detailing"
+              ? "Forma Auto"
+              : template.seed.label,
+      logo: "",
+      address: "",
+      phone: "",
+      email: "",
+      accent: "#e4fa83",
+    },
+    links: pages
+      .filter((p) => p.enabled)
+      .map((p) => ({ title: p.title, href: `/preview${pagePath(p.slug)}` })),
+  };
+}
+
 type Content = Pick<Site, "templates" | "custom">;
 export function pageInfo(site: Content, template: Template, slug: string) {
   const custom =

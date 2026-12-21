@@ -25,10 +25,46 @@ const dash = "/dashboard/auto-detailing/qa-test";
     const click = (name) => button(name).click();
     const input = (name) => p.getByLabel(name, { exact: true });
     const frame = () => p.frameLocator("iframe").first();
+    const checkWidth = async (value) => {
+      await p.waitForFunction(
+        (width) =>
+          document.querySelector(".section-size strong")?.textContent ===
+          String(width),
+        value,
+      );
+    };
     await goto("/");
+    await p.locator("#templates").scrollIntoViewIfNeeded();
+    const classic = p.locator(".template-link").filter({ hasText: "Classic" });
+    await classic
+      .frameLocator("iframe")
+      .getByText("Clean is only the beginning.")
+      .waitFor();
+    await click("Edit Heading");
+    await p.waitForFunction(
+      () =>
+        document.activeElement
+          ?.closest("[data-field]")
+          ?.getAttribute("data-field") === "heading",
+    );
     await p.getByRole("textbox", { name: "Heading" }).fill("A trip of our own");
     await p.getByRole("link", { name: "Open editor" }).click();
     await frame().getByText("A trip of our own").waitFor();
+    await click("Assets");
+    await button("Cover").waitFor();
+    await click("Layers");
+    await click("Insert text");
+    assert.equal(await p.locator(".layer-row").count(), 5);
+    await click("Undo");
+    assert.equal(await p.locator(".layer-row").count(), 4);
+    await p.setViewportSize({ width: 390, height: 844 });
+    await click("Phone");
+    await click("Inspector");
+    await checkWidth(390);
+    await p.setViewportSize({ width: 1380, height: 890 });
+    console.log(
+      "gallery thumbnails, field navigation, insert, sample transfer and mobile inspection passed",
+    );
     await goto("/root-admin/add-client");
     await input("Admin password").fill(process.env.ROOT_ADMIN_PASSWORD);
     await click("Sign in");
@@ -51,7 +87,22 @@ const dash = "/dashboard/auto-detailing/qa-test";
     );
     await p.getByRole("link", { name: "Edit Home", exact: true }).click();
     await frame().locator("#hero").waitFor();
-    console.log("provisioning, owner login, separation passed");
+    await checkWidth(1200);
+    const zoom = button("Actual size");
+    const initialZoom = await zoom.innerText();
+    await click("Zoom in");
+    assert.ok(parseInt(await zoom.innerText(), 10) > parseInt(initialZoom, 10));
+    await click("Actual size");
+    assert.equal(await zoom.innerText(), "100%");
+    await click("Fit to canvas");
+    assert.equal(await zoom.innerText(), initialZoom);
+    await click("Responsive preview");
+    assert.equal(await frame().locator(".selection-box").count(), 0);
+    await click("Exit preview");
+    await frame().locator(".selection-box").waitFor();
+    console.log(
+      "provisioning, owner login, separation, zoom and preview passed",
+    );
     await input("Heading").fill("A private change");
     await frame().getByText("A private change").waitFor();
     await p.getByLabel("Text size").selectOption("text-lg");
@@ -69,6 +120,7 @@ const dash = "/dashboard/auto-detailing/qa-test";
         .evaluate((n) => n.clientWidth),
       390,
     );
+    await checkWidth(390);
     await click("Tablet");
     await p.locator('iframe[title="Tablet preview"]').waitFor();
     assert.equal(
@@ -77,6 +129,7 @@ const dash = "/dashboard/auto-detailing/qa-test";
         .evaluate((n) => n.clientWidth),
       768,
     );
+    await checkWidth(768);
     await click("Desktop");
     await frame().locator("#services").click();
     await button("Services").waitFor();
@@ -132,6 +185,11 @@ const dash = "/dashboard/auto-detailing/qa-test";
     await click("Publish");
     await p.getByText("Published", { exact: true }).waitFor();
     assert.match(await live("/qa-test/blog/our-work"), /Ready for the road/);
+    await p
+      .getByRole("navigation", { name: "Site pages" })
+      .getByRole("link", { name: "Home" })
+      .click();
+    await p.waitForURL(`${origin}${dash}/edit/home`);
     await goto("/qa-test/contact");
     await input("Your name").fill("Visitor");
     await input("Email").fill("visitor@example.com");

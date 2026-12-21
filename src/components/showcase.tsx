@@ -1,21 +1,10 @@
 "use client";
-import { useRef, useState } from "react";
-import {
-  ArrowUpRight,
-  ChevronDown,
-  ChevronRight,
-  File,
-  Globe,
-  GripVertical,
-  Layers,
-  MousePointer2,
-  RotateCcw,
-  Settings2,
-  X,
-} from "lucide-react";
-import { templateFor } from "@/lib/catalog";
-import { humanize, sectionOrder, starterPage } from "@/lib/model";
-import { Devices, PagePreview } from "./page-preview";
+import { useEffect, useRef, useState } from "react";
+import { X } from "lucide-react";
+import { sampleSite, templateFor } from "@/lib/catalog";
+import { starterPage } from "@/lib/model";
+import { PagePreview } from "./page-preview";
+import { PageEditor } from "./page-editor";
 import { manage, messageFor, useHydrated } from "./client-api";
 
 export function SiteLogin() {
@@ -100,147 +89,76 @@ export function SiteLogin() {
   );
 }
 
+export function TemplateThumbnail({
+  industry,
+  slug,
+}: {
+  industry: string;
+  slug: string;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [active, setActive] = useState(false);
+  useEffect(() => {
+    if (!ref.current) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => setActive(entry.isIntersecting),
+      { rootMargin: "400px" },
+    );
+    observer.observe(ref.current);
+    return () => observer.disconnect();
+  }, []);
+  const template = templateFor(industry, slug);
+  return (
+    <div ref={ref} inert className="template-cover">
+      {active && template && (
+        <div className="preview-thumb">
+          <PagePreview
+            industry={industry}
+            template={slug}
+            slug="home"
+            device={0}
+            page={starterPage(template, "home")}
+            base="/preview"
+            current="/preview"
+            {...sampleSite(template)}
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
 const alpine = templateFor("travel", "alpine");
 const initial = alpine && starterPage(alpine, "home");
 export function Showcase() {
-  const [page, setPage] = useState(initial);
-  const [selected, setSelected] = useState("hero");
-  const [device, setDevice] = useState(0);
-  if (!page || !initial) return null;
-  const fields = page.sections[selected].fields;
+  if (!alpine || !initial) return null;
   return (
     <section
       aria-label="Try the visual editor"
       className="showcase"
       id="editor"
     >
-      <div className="show-bar">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <MousePointer2
-            className="rounded-md bg-blue-50 p-1 text-action"
-            fill="currentColor"
-            size={26}
-          />
-          <span className="hide-small font-semibold">Wayfare</span>
-          <ChevronRight className="hide-small text-muted" size={13} />
-          <File size={15} className="hide-small text-muted" />
-          Home
-        </div>
-        <Devices device={device} change={setDevice} />
-        <div className="flex items-center justify-end gap-2">
-          <button
-            className="tool hide-small"
-            type="button"
-            aria-label="Reset sample"
-            title="Reset sample"
-            onClick={() => {
-              setPage(initial);
-              setSelected("hero");
-              setDevice(0);
-            }}
-          >
-            <RotateCcw size={15} />
-          </button>
-          <a
-            className="button"
-            href="/preview?sample=wayfare"
-            onClick={() => {
-              try {
-                sessionStorage.setItem("ownable:wayfare", JSON.stringify(page));
-              } catch {
-                /* Always allow opening the playground. */
-              }
-            }}
-          >
-            Open editor <ArrowUpRight size={15} />
-          </a>
-        </div>
-      </div>
-      <div className="show-main">
-        <div className="show-layers">
-          <div className="mb-5 flex items-center gap-2 font-semibold">
-            <Layers size={15} />
-            Layers
-          </div>
-          <div className="mb-2 flex items-center gap-2 px-1 text-muted">
-            <ChevronDown size={13} />
-            Home
-          </div>
-          {sectionOrder(page).map((key) => (
-            <button
-              key={key}
-              type="button"
-              aria-pressed={key === selected}
-              onClick={() => setSelected(key)}
-            >
-              <GripVertical size={13} />
-              {humanize(key)}
-            </button>
-          ))}
-        </div>
-        <div className="show-canvas">
-          <div className="relative h-full overflow-hidden rounded-md shadow-sm">
-            <PagePreview
-              industry="travel"
-              template="alpine"
-              base="/preview"
-              slug="home"
-              device={device}
-              page={page}
-              select={setSelected}
-              selected={selected}
-              settings={{
-                name: "Wayfare",
-                logo: "",
-                phone: "",
-                address: "",
-                email: "",
-                accent: "#b8e568",
-              }}
-              links={[
-                { title: "Trips", href: "#trips" },
-                { title: "Journal", href: "#journal" },
-                { title: "Contact", href: "#contact" },
-              ]}
-            />
-          </div>
-        </div>
-        <div className="show-inspect">
-          <div className="mb-5 flex items-center gap-2 font-semibold">
-            <Settings2 size={15} />
-            {humanize(selected)}
-          </div>
-          {["heading", "body", "button-text"]
-            .filter((key) => key in fields)
-            .map((key) => (
-              <label key={key} className="mb-4 block font-medium">
-                {humanize(key)}
-                <textarea
-                  className="control mt-2 resize-none"
-                  maxLength={220}
-                  value={fields[key]}
-                  rows={key === "body" ? 5 : 2}
-                  onChange={(e) =>
-                    setPage({
-                      ...page,
-                      sections: {
-                        ...page.sections,
-                        [selected]: {
-                          ...page.sections[selected],
-                          fields: { ...fields, [key]: e.target.value },
-                        },
-                      },
-                    })
-                  }
-                />
-              </label>
-            ))}
-          <div className="mt-5 flex items-center gap-2 text-muted">
-            <Globe size={14} />
-            Interactive preview
-          </div>
-        </div>
-      </div>
+      <PageEditor
+        embedded
+        demo
+        id="preview"
+        industry={alpine.industry}
+        template={alpine.slug}
+        slug="home"
+        base="/"
+        revision={0}
+        definition={alpine.pages.home.definition}
+        initial={initial}
+        live={initial}
+        hasDraft={false}
+        publicHref="/preview"
+        {...sampleSite(alpine)}
+        links={[
+          { title: "Trips", href: "#trips" },
+          { title: "Journal", href: "#journal" },
+          { title: "Contact", href: "#contact" },
+        ]}
+      />
     </section>
   );
 }

@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { templates, getPage } from "@/lib/catalog";
+import { templates, getPage, sampleSite } from "@/lib/catalog";
 import { starterPage, pagePath } from "@/lib/model";
 import { PageEditor } from "@/components/page-editor";
 export const metadata = {
@@ -25,10 +25,6 @@ export default async function Playground({
   const entry = template && getPage(template, slug);
   if (!template || !entry) notFound();
   const page = starterPage(template, slug);
-  const pages = Object.keys(template.pages).map((key) => ({
-    slug: key,
-    title: starterPage(template, key).title,
-  }));
   return (
     <PageEditor
       demo
@@ -43,23 +39,7 @@ export default async function Playground({
       live={page}
       hasDraft={false}
       publicHref={`/preview${pagePath(slug)}`}
-      pages={pages}
-      settings={{
-        name:
-          template.slug === "alpine"
-            ? "Wayfare"
-            : template.slug === "craft"
-              ? "Fieldwork"
-              : "Forma Auto",
-        logo: "",
-        address: "",
-        phone: "",
-        email: "",
-        accent: "#e4fa83",
-      }}
-      links={pages
-        .filter((p) => starterPage(template, p.slug).enabled)
-        .map((p) => ({ title: p.title, href: `/preview${pagePath(p.slug)}` }))}
+      {...sampleSite(template)}
     />
   );
 }

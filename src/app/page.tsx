@@ -7,16 +7,10 @@ import {
   MonitorSmartphone,
 } from "lucide-react";
 import { Brand } from "@/components/shell";
-import { Showcase, SiteLogin } from "@/components/showcase";
+import { Showcase, SiteLogin, TemplateThumbnail } from "@/components/showcase";
 import { templates } from "@/lib/catalog";
 import { humanize } from "@/lib/model";
 
-const photos: Record<string, string> = {
-  alpine: "ridge",
-  classic: "drive",
-  craft: "house",
-  studio: "studio",
-};
 const features = [
   {
     icon: Layers,
@@ -103,29 +97,26 @@ export default function Home() {
               {templates
                 .filter((t) => t.slug !== "blank")
                 .map((t) => (
-                  <a
-                    className="template-link"
+                  <article
+                    className="template-link relative"
                     key={t.industry + t.slug}
-                    href={`/preview?industry=${t.industry}&template=${t.slug}`}
                   >
-                    <div className="overflow-hidden rounded-xl bg-zinc-200">
-                      <img
-                        loading="lazy"
-                        alt=""
-                        className="aspect-[1.9] w-full object-cover"
-                        src={`/assets/${photos[t.slug] || "ridge"}.webp`}
-                      />
-                    </div>
-                    <div className="mt-4 flex items-center justify-between">
-                      <h3 className="text-xl font-semibold tracking-tight">
-                        {t.seed.label}
-                      </h3>
-                      <ArrowUpRight size={19} />
-                    </div>
+                    <TemplateThumbnail industry={t.industry} slug={t.slug} />
+                    <a
+                      className="mt-4 flex after:absolute after:inset-0"
+                      href={`/preview?industry=${t.industry}&template=${t.slug}`}
+                    >
+                      <div className="flex w-full items-center justify-between">
+                        <h3 className="text-xl font-semibold tracking-tight">
+                          {t.seed.label}
+                        </h3>
+                        <ArrowUpRight size={19} />
+                      </div>
+                    </a>
                     <p className="mt-1 text-sm text-muted">
                       {humanize(t.industry)}
                     </p>
-                  </a>
+                  </article>
                 ))}
             </div>
           </div>

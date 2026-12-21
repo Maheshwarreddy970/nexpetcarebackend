@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   blocks,
@@ -37,11 +37,16 @@ import {
   Plus,
   Copy,
   Settings2,
+  Component,
+  Frame,
+  ArrowUpRight,
+  RotateCcw,
+  Link2,
+  Palette,
   Layers3,
-  SlidersHorizontal,
   MonitorPlay,
   X,
-  LayoutTemplate,
+  LayoutGrid,
   ExternalLink,
   FileText,
   Image as ImageIcon,
@@ -54,7 +59,12 @@ import {
   Check,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Devices, PagePreview } from "./page-preview";
+import {
+  Devices,
+  devices,
+  PagePreview,
+  type Measurement,
+} from "./page-preview";
 import { ImageField } from "./image-field";
 import { manage, messageFor } from "./client-api";
 
@@ -126,8 +136,12 @@ type VisualProps = Props & {
   custom?: boolean;
   post?: boolean;
   demo?: boolean;
+  embedded?: boolean;
 };
 const blockIcons: Record<string, typeof Type> = {
+  hero: PanelTop,
+  services: LayoutGrid,
+  contact: FileText,
   "block-cover": PanelTop,
   "block-split": PanelLeft,
   "block-text": Type,
@@ -144,6 +158,7 @@ export function PageEditor(props: VisualProps) {
   const { page, past, future } = history;
   useEffect(() => {
     if (
+      props.embedded ||
       !props.demo ||
       props.industry !== "travel" ||
       props.template !== "alpine" ||
@@ -155,16 +170,17 @@ export function PageEditor(props: VisualProps) {
       const raw = sessionStorage.getItem("ownable:wayfare");
       sessionStorage.removeItem("ownable:wayfare");
       const template = templateFor(props.industry, props.template);
-      if (raw && template)
-        setHistory({
-          past: [],
-          page: validatePage(template, props.slug, JSON.parse(raw)),
-          future: [],
-        });
+      if (raw && template) {
+        const restored = validatePage(template, props.slug, JSON.parse(raw));
+        setHistory({ past: [], page: restored, future: [] });
+        const first = sectionOrder(restored)[0];
+        setSelected(first || "");
+        setAdding(!first);
+      }
     } catch {
       /* Fall back to the starter content when storage is unavailable. */
     }
-  }, [props.demo, props.industry, props.template, props.slug]);
+  }, [props.embedded, props.demo, props.industry, props.template, props.slug]);
   const [saved, setSaved] = useState(props.initial);
   const [live, setLive] = useState(props.live);
   const [draft, setDraft] = useState(props.hasDraft);
@@ -173,6 +189,9 @@ export function PageEditor(props: VisualProps) {
   useEffect(() => {
     if (window.matchMedia("(max-width:650px)").matches) setDevice(2);
   }, []);
+  const inspector = useRef<HTMLElement>(null);
+  const [measurement, setMeasurement] = useState<Measurement | null>(null);
+  const [collapsed, setCollapsed] = useState(false);
   const [focus, setFocus] = useState(false);
   const [panel, setPanel] = useState("canvas");
   const [adding, setAdding] = useState(!selected);
@@ -239,6 +258,11 @@ export function PageEditor(props: VisualProps) {
   }, [dirty, props.demo]);
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
+      if (
+        props.embedded &&
+        !(e.target instanceof Element && e.target.closest(".showcase"))
+      )
+        return;
       if (e.key === "Escape") {
         setFocus(false);
         setPanel("canvas");
@@ -264,6 +288,7 @@ export function PageEditor(props: VisualProps) {
     return () => window.removeEventListener("keydown", onKey);
   });
   function select(key: string) {
+    setCollapsed(false);
     setSelected(key);
     setPanel("inspector");
     setAdding(false);
@@ -293,6 +318,7 @@ export function PageEditor(props: VisualProps) {
   const field = (key: string, value: string) =>
     updateSection((s) => ({ ...s, fields: { ...s.fields, [key]: value } }));
   function insert(kind: string, before?: string) {
+    if (pending || order.length >= 100) return;
     const id = `copy-${crypto.randomUUID()}`;
     setPage((p) => insertBlock(p, kind, id, before));
     select(id);
@@ -310,47 +336,94 @@ export function PageEditor(props: VisualProps) {
     }
     resetDrag();
   }
+  function focusField(key: string) {
+    setPanel("inspector");
+    requestAnimationFrame(() => {
+      const fields =
+        inspector.current?.querySelectorAll<HTMLElement>("[data-field]");
+      const group = Array.from(fields ?? []).find(
+        (node) => node.dataset.field === key,
+      );
+      const input = group?.querySelector<HTMLElement>(
+        "input:not([type=file],[type=color]),textarea",
+      );
+      input?.focus();
+      input?.scrollIntoView({ block: "nearest" });
+    });
+  }
+  const pageHref = (slug: string) =>
+    props.demo
+      ? `/preview?industry=${props.industry}&template=${props.template}&page=${slug}`
+      : `${props.base.split("#")[0]}/edit/${slug}`;
+  const SelectionIcon = blockIcons[sectionKind(page, selected)] || Layers3;
+  const size =
+    measurement?.id === selected && section && visible(section)
+      ? measurement
+      : null;
   const previewLinks = props.links.map((link) =>
     link.href === props.publicHref ? { ...link, title: page.title } : link,
   );
-  if (!props.post && !previewLinks.some((l) => l.href === props.publicHref))
+  if (
+    !props.embedded &&
+    !props.post &&
+    !previewLinks.some((l) => l.href === props.publicHref)
+  )
     previewLinks.push({ href: props.publicHref, title: page.title });
+  const Canvas = props.embedded ? "div" : "main";
   return (
     <div className="editor" data-panel={panel} data-focus={focus}>
       <header className="editor-top">
         <div className="flex min-w-0 items-center gap-2">
-          <a href={props.base} className="tool" aria-label="Back" title="Back">
-            <ChevronLeft size={19} />
-          </a>
-          <span className="hidden max-w-36 truncate font-semibold lg:block">
-            {props.demo ? "Playground" : props.settings.name}
+          {props.embedded ? (
+            <span className="window-dots" aria-hidden>
+              <i />
+              <i />
+              <i />
+            </span>
+          ) : (
+            <a
+              href={props.base}
+              className="tool"
+              aria-label="Back"
+              title="Back"
+            >
+              <ChevronLeft size={19} />
+            </a>
+          )}
+          <span className="hidden max-w-28 truncate text-muted lg:block">
+            {props.settings.name}
           </span>
           <span className="hidden text-zinc-300 lg:block">/</span>
-          <label className="relative flex min-w-0 items-center">
-            <select
-              className="max-w-32 cursor-pointer appearance-none truncate rounded-md py-2 pr-5 pl-1 font-medium hover:bg-paper"
-              aria-label="Switch page"
-              value={props.slug}
-              onChange={(e) =>
-                window.location.assign(
-                  props.demo
-                    ? `/preview?industry=${props.industry}&template=${props.template}&page=${e.target.value}`
-                    : `${props.base}/edit/${e.target.value}`,
-                )
-              }
-            >
-              {props.pages.map((p) => (
-                <option key={p.slug} value={p.slug}>
-                  {p.title}
-                </option>
-              ))}
-            </select>
-            <ChevronDown
-              size={13}
-              className="pointer-events-none absolute right-1"
-            />
-          </label>
-          <div className="hidden gap-1 border-l border-line pl-2 md:flex">
+          {props.pages.length === 1 ? (
+            <span className="page-picker truncate font-medium">
+              {page.title || "Untitled"}
+            </span>
+          ) : (
+            <label className="page-picker relative flex min-w-0 items-center">
+              <select
+                className="max-w-32 cursor-pointer appearance-none truncate rounded-md py-2 pr-5 pl-1 font-medium hover:bg-paper"
+                aria-label="Switch page"
+                value={props.slug}
+                onChange={(e) =>
+                  window.location.assign(pageHref(e.target.value))
+                }
+              >
+                {props.pages.map((p) => (
+                  <option key={p.slug} value={p.slug}>
+                    {p.title}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown
+                size={13}
+                className="pointer-events-none absolute right-1"
+              />
+            </label>
+          )}
+          <span className="template-badge">
+            {props.custom ? (props.post ? "post" : "custom") : props.template}
+          </span>
+          <div className="history-controls">
             <button
               type="button"
               className="tool"
@@ -373,24 +446,105 @@ export function PageEditor(props: VisualProps) {
             </button>
           </div>
         </div>
-        <Devices device={device} change={setDevice} />
+        <div className="editor-tools">
+          {!focus && (
+            <div className="design-tools">
+              <button
+                type="button"
+                className="tool"
+                aria-label="Select layers"
+                title="Select layers"
+                aria-pressed={!adding}
+                onClick={() => {
+                  setAdding(false);
+                  setPanel("canvas");
+                  setCollapsed(false);
+                }}
+              >
+                <MousePointer2 size={16} fill="currentColor" />
+              </button>
+              <button
+                type="button"
+                className="tool"
+                title="Insert section"
+                aria-label="Insert section"
+                aria-pressed={adding}
+                onClick={() => {
+                  setPanel("layers");
+                  setAdding(!adding);
+                }}
+              >
+                <Component size={17} />
+              </button>
+              <button
+                type="button"
+                className="tool"
+                aria-label="Insert text"
+                title="Insert text"
+                disabled={pending || order.length >= 100}
+                onClick={() => insert("block-text")}
+              >
+                <Type size={16} />
+              </button>
+              <button
+                type="button"
+                className="tool"
+                aria-label="Insert image"
+                title="Insert image"
+                disabled={pending || order.length >= 100}
+                onClick={() => insert("block-image")}
+              >
+                <ImageIcon size={16} />
+              </button>
+            </div>
+          )}
+          <Devices
+            device={device}
+            change={(index) => {
+              setDevice(index);
+              setPanel("canvas");
+            }}
+          />
+        </div>
         <div className="flex items-center justify-end gap-2">
-          <output className="mr-1 hidden items-center gap-1 text-xs text-muted xl:flex">
-            {!dirty && notice && <Check size={13} />}
-            {props.demo
-              ? "Sample site"
-              : dirty
-                ? "Unsaved"
-                : notice ||
-                  (draft
-                    ? "Draft saved"
-                    : live.enabled
-                      ? "Live"
-                      : "Unpublished")}
-          </output>
+          {!props.embedded && (
+            <output className="editor-status">
+              {!dirty && notice && <Check size={13} />}
+              {props.demo
+                ? "Sample site"
+                : dirty
+                  ? "Unsaved"
+                  : notice ||
+                    (draft
+                      ? "Draft saved"
+                      : live.enabled
+                        ? "Live"
+                        : "Unpublished")}
+            </output>
+          )}
+          {props.embedded && (
+            <button
+              type="button"
+              className="tool"
+              title="Reset sample"
+              aria-label="Reset sample"
+              onClick={() => {
+                setPage(() => props.initial);
+                setSelected(sectionOrder(props.initial)[0]);
+                setDevice(
+                  window.matchMedia("(max-width:650px)").matches ? 2 : 0,
+                );
+                setPanel("canvas");
+                setAdding(false);
+                setFocus(false);
+              }}
+            >
+              <RotateCcw size={15} />
+            </button>
+          )}
           <button
             type="button"
-            className="tool"
+            className="tool preview-mode"
             title={focus ? "Exit preview" : "Responsive preview"}
             aria-label={focus ? "Exit preview" : "Responsive preview"}
             aria-pressed={focus}
@@ -398,7 +552,24 @@ export function PageEditor(props: VisualProps) {
           >
             {focus ? <X size={18} /> : <MonitorPlay size={18} />}
           </button>
-          {props.demo ? (
+          {props.embedded ? (
+            <a
+              className="button"
+              href="/preview?sample=wayfare"
+              onClick={() => {
+                try {
+                  sessionStorage.setItem(
+                    "ownable:wayfare",
+                    JSON.stringify(page),
+                  );
+                } catch {
+                  /* Storage may be unavailable in private browsing. */
+                }
+              }}
+            >
+              Open editor <ArrowUpRight size={14} />
+            </a>
+          ) : props.demo ? (
             <a
               className="button"
               download={`${props.slug}.json`}
@@ -463,137 +634,220 @@ export function PageEditor(props: VisualProps) {
         </button>
       </div>
       <div className="editor-body">
-        <aside className="layers editor-side">
-          <div className="flex items-center justify-between">
-            <h2 className="flex items-center gap-2 font-semibold">
-              <Layers3 size={16} />
-              Sections
-            </h2>
+        <aside className="layers editor-side" aria-label="Site structure">
+          <div className="structure-tabs">
             <button
               type="button"
-              className="tool"
-              title="Insert section"
-              aria-label="Insert section"
-              aria-expanded={adding}
-              onClick={() => setAdding(!adding)}
+              aria-pressed={!adding}
+              onClick={() => setAdding(false)}
             >
-              {adding ? <X size={17} /> : <Plus size={17} />}
+              Layers
             </button>
-          </div>
-          {adding && (
-            <div className="my-3 grid grid-cols-2 gap-1.5">
-              {Object.entries(blocks).map(([kind, item]) => {
-                const Icon = blockIcons[kind];
-                return (
-                  <button
-                    key={kind}
-                    type="button"
-                    className="insert-tile"
-                    disabled={pending || order.length >= 100}
-                    draggable={order.length < 100 && !pending}
-                    onDragStart={(e) => {
-                      e.dataTransfer.setData("text/plain", kind);
-                      setDragged(kind);
-                    }}
-                    onDragEnd={resetDrag}
-                    onClick={() => insert(kind)}
-                  >
-                    <Icon size={19} />
-                    {item.label}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-          <ul className="my-3 space-y-1">
-            {order.map((key, i) => (
-              <li
-                key={key}
-                className={cn("layer-row", target === key && "drop-target")}
-                data-active={selected === key}
-                onDragOver={(e) => {
-                  if (dragged) {
-                    e.preventDefault();
-                    setTarget(key);
-                  }
-                }}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  dropOn(key);
-                }}
-              >
-                <span
-                  aria-hidden
-                  draggable={!pending}
-                  className="cursor-grab text-muted"
-                  title="Drag to reorder"
-                  onDragStart={(e) => {
-                    e.dataTransfer.setData("text/plain", key);
-                    setDragged(key);
-                  }}
-                  onDragEnd={resetDrag}
-                >
-                  <GripVertical size={15} />
-                </span>
-                <button
-                  type="button"
-                  className="flex-1 truncate py-2 text-left font-medium"
-                  aria-pressed={selected === key}
-                  onClick={() => select(key)}
-                >
-                  {labelFor(key)}
-                </button>
-                {!page.sections[key].enabled && <EyeOff size={13} />}
-                <button
-                  type="button"
-                  className="tool"
-                  aria-label={`Move ${labelFor(key)} up`}
-                  disabled={i === 0 || pending}
-                  onClick={() =>
-                    setPage((p) => reorderSection(p, key, order[i - 1]))
-                  }
-                >
-                  <ArrowUp size={13} />
-                </button>
-                <button
-                  type="button"
-                  className="tool"
-                  aria-label={`Move ${labelFor(key)} down`}
-                  disabled={i === order.length - 1 || pending}
-                  onClick={() =>
-                    setPage((p) => reorderSection(p, key, order[i + 1]))
-                  }
-                >
-                  <ArrowDown size={13} />
-                </button>
-              </li>
-            ))}
-          </ul>
-          {!adding && (
             <button
-              className="button-light w-full"
               type="button"
+              aria-pressed={adding}
               onClick={() => setAdding(true)}
             >
-              <Plus size={15} />
-              Add section
+              Assets
             </button>
+          </div>
+          {!adding ? (
+            <nav className="editor-pages" aria-label="Site pages">
+              <h2 className="micro-label">Pages</h2>
+              <div>
+                {props.pages.map((p) =>
+                  p.slug === props.slug ? (
+                    <span key={p.slug} aria-current="page">
+                      <FileText size={14} />
+                      <span className="truncate">
+                        {page.title || "Untitled"}
+                      </span>
+                      <Check size={13} className="ml-auto" />
+                    </span>
+                  ) : (
+                    <a key={p.slug} href={pageHref(p.slug)}>
+                      <FileText size={14} />
+                      <span className="truncate">{p.title}</span>
+                    </a>
+                  ),
+                )}
+              </div>
+            </nav>
+          ) : (
+            <div className="editor-assets">
+              <h2 className="micro-label">Sections</h2>
+              <div className="grid grid-cols-2 gap-1.5">
+                {Object.entries(blocks).map(([kind, item]) => {
+                  const Icon = blockIcons[kind];
+                  return (
+                    <button
+                      key={kind}
+                      type="button"
+                      className="insert-tile"
+                      disabled={pending || order.length >= 100}
+                      draggable={order.length < 100 && !pending}
+                      onDragStart={(e) => {
+                        e.dataTransfer.setData("text/plain", kind);
+                        setDragged(kind);
+                      }}
+                      onDragEnd={resetDrag}
+                      onClick={() => insert(kind)}
+                    >
+                      <Icon size={19} />
+                      {item.label}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="asset-hint">
+                Choose a section to add it
+                <span className="hidden min-[1001px]:inline">
+                  {" "}
+                  or drag it onto the canvas
+                </span>
+                .
+              </p>
+            </div>
           )}
-          {page.removed?.map((key) => (
+          <div className="layer-tree">
+            <h2 className="micro-label">Layers</h2>
             <button
-              key={key}
               type="button"
-              disabled={pending || order.length >= 100}
-              className="button-light mt-2 w-full"
-              onClick={() => {
-                setPage((p) => restoreSection(p, key, props.definition));
-                select(key);
-              }}
+              className="frame-title"
+              aria-expanded={!collapsed}
+              onClick={() => setCollapsed(!collapsed)}
             >
-              Restore {humanize(key)}
+              <ChevronDown size={13} />
+              <Frame size={13} />
+              <span className="truncate">
+                {page.title || "Untitled"} — {devices[device].name}
+              </span>
             </button>
-          ))}
-          <div className="mt-5 grid gap-2 border-t border-line pt-4">
+            <ul hidden={collapsed}>
+              {order.map((key, i) => {
+                const Icon = blockIcons[sectionKind(page, key)] || Layers3;
+                return (
+                  <Fragment key={key}>
+                    <li
+                      className={cn(
+                        "layer-row",
+                        target === key && "drop-target",
+                      )}
+                      data-active={selected === key}
+                      onDragOver={(e) => {
+                        if (dragged) {
+                          e.preventDefault();
+                          setTarget(key);
+                        }
+                      }}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        dropOn(key);
+                      }}
+                    >
+                      <span
+                        aria-hidden
+                        draggable={!pending}
+                        className="cursor-grab text-muted"
+                        title="Drag to reorder"
+                        onDragStart={(e) => {
+                          e.dataTransfer.setData("text/plain", key);
+                          setDragged(key);
+                        }}
+                        onDragEnd={resetDrag}
+                      >
+                        <GripVertical size={15} />
+                      </span>
+                      <button
+                        type="button"
+                        className="layer-name"
+                        aria-pressed={selected === key}
+                        onClick={() => select(key)}
+                      >
+                        <Icon size={14} />
+                        <span className="truncate">{labelFor(key)}</span>
+                      </button>
+                      {!page.sections[key].enabled && <EyeOff size={13} />}
+                      <button
+                        type="button"
+                        className="tool"
+                        aria-label={`Move ${labelFor(key)} up`}
+                        disabled={i === 0 || pending}
+                        onClick={() =>
+                          setPage((p) => reorderSection(p, key, order[i - 1]))
+                        }
+                      >
+                        <ArrowUp size={13} />
+                      </button>
+                      <button
+                        type="button"
+                        className="tool"
+                        aria-label={`Move ${labelFor(key)} down`}
+                        disabled={i === order.length - 1 || pending}
+                        onClick={() =>
+                          setPage((p) => reorderSection(p, key, order[i + 1]))
+                        }
+                      >
+                        <ArrowDown size={13} />
+                      </button>
+                    </li>
+                    {selected === key && spec && !adding && (
+                      <li className="layer-fields">
+                        {Object.entries(spec.fields).map(([field, type]) => {
+                          const FieldIcon =
+                            type === "image"
+                              ? ImageIcon
+                              : type === "url"
+                                ? Link2
+                                : type === "color"
+                                  ? Palette
+                                  : Type;
+                          return (
+                            <button
+                              key={field}
+                              type="button"
+                              aria-label={`Edit ${humanize(field)}`}
+                              onClick={() => focusField(field)}
+                            >
+                              <FieldIcon size={13} />
+                              <span className="truncate">
+                                {humanize(field)}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </li>
+                    )}
+                  </Fragment>
+                );
+              })}
+            </ul>
+            {!adding && (
+              <button
+                className="button-light add-section"
+                type="button"
+                onClick={() => setAdding(true)}
+              >
+                <Plus size={15} />
+                Add section
+              </button>
+            )}
+            {page.removed?.map((key) => (
+              <button
+                key={key}
+                type="button"
+                disabled={pending || order.length >= 100}
+                className="button-light mt-2 w-full"
+                onClick={() => {
+                  setPage((p) => restoreSection(p, key, props.definition));
+                  select(key);
+                }}
+              >
+                Restore {humanize(key)}
+              </button>
+            ))}
+          </div>
+          <div className="editor-links">
             <button
               type="button"
               className="side-link"
@@ -623,59 +877,62 @@ export function PageEditor(props: VisualProps) {
                 Discard draft
               </button>
             )}
-            {props.demo && (
+            {props.demo && !props.embedded && (
               <p className="text-xs leading-5 text-muted">
                 Try the tools here. Export your edits before leaving this sample
                 page.
               </p>
             )}
           </div>
+          <div className="component-count">
+            <Component size={15} />
+            {order.length} {order.length === 1 ? "section" : "sections"}
+          </div>
         </aside>
-        <main className="editor-stage">
-          <div className="flex items-center justify-center gap-2 pb-3 text-xs text-muted">
-            <LayoutTemplate size={14} />
-            {["Desktop · 1200", "Tablet · 768", "Phone · 390"][device]} px
-          </div>
-          <div className="relative min-h-0 flex-1">
-            {order.some((id) => visible(page.sections[id])) ? (
-              <PagePreview
-                {...props}
-                page={page}
-                device={device}
-                base={`/${props.id}`}
-                links={previewLinks}
-                current={props.publicHref}
-                selected={focus ? undefined : selected}
-                select={focus ? undefined : select}
-                dropOn={dragged ? dropOn : undefined}
-              />
-            ) : (
-              <div className="grid h-full place-content-center justify-items-center gap-4 rounded-md bg-white">
-                <FileText size={32} className="text-muted" />
-                <h2 className="text-lg font-semibold">Start with a section</h2>
-                <button
-                  type="button"
-                  className="button"
-                  onClick={() => {
-                    setFocus(false);
-                    setPanel("layers");
-                    setAdding(true);
-                  }}
-                >
-                  Add section
-                </button>
-              </div>
-            )}
-          </div>
-        </main>
-        <aside className="inspector editor-side">
+        <Canvas className="editor-stage" aria-label="Website canvas">
+          {order.some((id) => visible(page.sections[id])) ? (
+            <PagePreview
+              {...props}
+              onMeasure={setMeasurement}
+              page={page}
+              device={device}
+              base={`/${props.id}`}
+              links={previewLinks}
+              current={props.publicHref}
+              selected={focus ? undefined : selected}
+              select={focus ? undefined : select}
+              dropOn={dragged ? dropOn : undefined}
+            />
+          ) : (
+            <div className="empty-canvas">
+              <FileText size={32} className="text-muted" />
+              <h2 className="text-lg font-semibold">Start with a section</h2>
+              <button
+                type="button"
+                className="button"
+                onClick={() => {
+                  setFocus(false);
+                  setPanel("layers");
+                  setAdding(true);
+                }}
+              >
+                Add section
+              </button>
+            </div>
+          )}
+        </Canvas>
+        <aside
+          className="inspector editor-side"
+          aria-label="Properties"
+          ref={inspector}
+        >
           <fieldset className="min-w-0 space-y-4" disabled={pending}>
             {section && spec ? (
-              <div key={selected} className="space-y-4">
-                <div className="flex items-center justify-between">
+              <div key={selected}>
+                <div className="inspector-header">
                   <h2 className="flex min-w-0 items-center gap-2 font-semibold">
-                    <SlidersHorizontal size={16} />
-                    {labelFor(selected)}
+                    <SelectionIcon size={20} />
+                    <span className="truncate">{labelFor(selected)}</span>
                   </h2>
                   <div className="flex">
                     <button
@@ -723,98 +980,127 @@ export function PageEditor(props: VisualProps) {
                     </button>
                   </div>
                 </div>
-                {!visible(section) && (
-                  <p className="notice">
-                    {section.enabled
-                      ? "Add content to show this section."
-                      : "This section is hidden."}
-                  </p>
+                {visible(section) && (
+                  <div className="inspector-group">
+                    <h3 className="micro-label">Size</h3>
+                    <div className="section-size">
+                      <span>
+                        W <strong>{size?.width ?? "—"}</strong>
+                      </span>
+                      <span>
+                        H <strong>{size?.height ?? "—"}</strong>
+                      </span>
+                    </div>
+                  </div>
                 )}
-                {Object.entries(spec.fields).map(([key, type]) => {
-                  const label = humanize(key),
-                    value = section.fields[key] || "";
-                  if (type === "image")
-                    return (
-                      <ImageField
-                        key={`${selected}:${key}`}
-                        label={label}
-                        value={value}
-                        industry={props.industry}
-                        id={props.id}
-                        change={(url) => field(key, url)}
-                        disabled={pending}
-                        urlOnly={props.demo}
-                      />
-                    );
-                  if (type === "color")
-                    return (
-                      <div key={key} className="space-y-2">
-                        <label className="block font-medium" htmlFor={key}>
-                          {label}
-                        </label>
-                        <div className="flex items-center gap-2">
-                          <input
-                            type="color"
-                            aria-label={`Choose ${label}`}
-                            className="size-9 shrink-0 cursor-pointer rounded-md border border-line p-1"
-                            value={
-                              /^#[0-9a-f]{6}$/i.test(value) ? value : "#ffffff"
-                            }
-                            onChange={(e) => field(key, e.target.value)}
+                <div className="inspector-group properties">
+                  <h3 className="micro-label">Properties</h3>
+                  {!visible(section) && (
+                    <p className="notice">
+                      {section.enabled
+                        ? "Add content to show this section."
+                        : "This section is hidden."}
+                    </p>
+                  )}
+                  {Object.entries(spec.fields).map(([key, type]) => {
+                    const label = humanize(key),
+                      value = section.fields[key] || "";
+                    if (type === "image")
+                      return (
+                        <div key={key} data-field={key}>
+                          <ImageField
+                            label={label}
+                            value={value}
+                            industry={props.industry}
+                            id={props.id}
+                            change={(url) => field(key, url)}
+                            disabled={pending}
+                            urlOnly={props.demo}
                           />
-                          <input
-                            id={key}
-                            className="control"
-                            maxLength={7}
-                            placeholder="Default"
+                        </div>
+                      );
+                    if (type === "color")
+                      return (
+                        <div key={key} data-field={key} className="space-y-1">
+                          <label className="block font-medium" htmlFor={key}>
+                            {label}
+                          </label>
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="color"
+                              aria-label={`Choose ${label}`}
+                              className="size-9 shrink-0 cursor-pointer rounded-md border border-line p-1"
+                              value={
+                                /^#[0-9a-f]{6}$/i.test(value)
+                                  ? value
+                                  : "#ffffff"
+                              }
+                              onChange={(e) => field(key, e.target.value)}
+                            />
+                            <input
+                              id={key}
+                              className="control"
+                              maxLength={7}
+                              placeholder="Default"
+                              value={value}
+                              onChange={(e) => field(key, e.target.value)}
+                            />
+                            <button
+                              type="button"
+                              className="tool"
+                              title="Reset color"
+                              aria-label="Reset color"
+                              disabled={!value}
+                              onClick={() => field(key, "")}
+                            >
+                              <X size={14} />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    if (type === "textarea")
+                      return (
+                        <label
+                          key={key}
+                          data-field={key}
+                          className="block font-medium"
+                        >
+                          {label}
+                          <textarea
+                            className="control mt-2"
+                            rows={3}
+                            maxLength={5000}
                             value={value}
                             onChange={(e) => field(key, e.target.value)}
                           />
-                          <button
-                            type="button"
-                            className="tool"
-                            title="Reset color"
-                            aria-label="Reset color"
-                            disabled={!value}
-                            onClick={() => field(key, "")}
-                          >
-                            <X size={14} />
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  if (type === "textarea")
+                        </label>
+                      );
                     return (
-                      <label key={key} className="block text-sm font-medium">
+                      <label
+                        key={key}
+                        data-field={key}
+                        className="block font-medium"
+                      >
                         {label}
-                        <textarea
+                        <input
                           className="control mt-2"
-                          rows={4}
-                          maxLength={5000}
+                          placeholder={
+                            type === "url"
+                              ? "/services or https://…"
+                              : undefined
+                          }
+                          maxLength={type === "url" ? 2048 : 5000}
                           value={value}
                           onChange={(e) => field(key, e.target.value)}
                         />
                       </label>
                     );
-                  return (
-                    <label key={key} className="block text-sm font-medium">
-                      {label}
-                      <input
-                        className="control mt-2"
-                        placeholder={
-                          type === "url" ? "/services or https://…" : undefined
-                        }
-                        maxLength={type === "url" ? 2048 : 5000}
-                        value={value}
-                        onChange={(e) => field(key, e.target.value)}
-                      />
-                    </label>
-                  );
-                })}
-                <div className="space-y-3 border-t border-line pt-5">
+                  })}
+                </div>
+                <div className="inspector-group space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="font-semibold">Appearance</h3>
-                    <label className="flex items-center gap-2 text-xs font-semibold">
+                    <h3 className="micro-label">Appearance</h3>
+                    <label className="flex items-center gap-1 font-medium">
                       Apply to
                       <select
                         className="control w-auto"
@@ -878,7 +1164,7 @@ export function PageEditor(props: VisualProps) {
                 </div>
               </div>
             ) : (
-              <>
+              <div className="inspector-group space-y-4">
                 <h2 className="font-semibold">Page settings</h2>
                 <label className="block font-medium">
                   Page title
@@ -907,7 +1193,7 @@ export function PageEditor(props: VisualProps) {
                 <p className="text-muted">
                   Use the dashboard to hide a published page.
                 </p>
-              </>
+              </div>
             )}
           </fieldset>
         </aside>
