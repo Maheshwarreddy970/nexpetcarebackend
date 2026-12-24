@@ -1,6 +1,6 @@
-# OwnableWeb
+# nexpetcare
 
-OwnableWeb is a multi-tenant, JSON-driven website builder. Client sites render as independent server-rendered Next.js websites. The visual editor renders the same page components used for the published site. **Save draft** keeps a private server copy and **Publish** updates the live page.
+nexpetcare is a multi-tenant, JSON-driven website builder. Client sites render as independent server-rendered Next.js websites. The visual editor renders the same page components used for the published site. **Save draft** keeps a private server copy and **Publish** updates the live page.
 
 ## Start locally
 
@@ -13,7 +13,7 @@ yarn dev
 
 When Firebase is configured but you want the existing local file, use `yarn dev:local`. It selects the local store and localhost routing for this development process. It still uses your configured sign-in credentials and, if present, Cloudinary. Running `yarn dev` with Firebase configured uses Firestore instead. No client data is copied between the two.
 
-Open [http://localhost:3000/root-admin/add-client](http://localhost:3000/root-admin/add-client). With no env file the development-only demo password is `ownable-local`. Local demo data is saved in ignored `.ownable/data.json`. It never syncs to Firestore. Pick a template, create a site, and copy the one-time displayed owner code. The owner uses that code at `/dashboard/<industry>/<slug>`.
+Open [http://localhost:3000/root-admin/add-client](http://localhost:3000/root-admin/add-client). With no env file the development-only demo password is `nexpetcare-local`. Local demo data is saved in ignored `.nexpetcare/data.json`. It never syncs to Firestore. Pick a template, create a site, and copy the one-time displayed owner code. The owner uses that code at `/dashboard/<industry>/<slug>`.
 
 Try the site at `/<slug>` or `http://<slug>.localhost:3000`. The dashboard, template content, and pages all run from this single dev server. Add `.env.local` only for real services. Do not commit credentials.
 
@@ -52,7 +52,7 @@ The catalog includes **Classic** and **Studio** for auto detailing, **Craft** fo
 
 ## Production configuration
 
-Copy `.env.example` to `.env.local` for local Firebase testing or set the values on the deployment host. Create Firestore in Native mode and supply Firebase Admin credentials or Application Default Credentials; the project intentionally does not expose a Firebase client SDK. Deploy the repository’s Firestore rules only to the dedicated OwnableWeb project: all client SDK access is denied. Configure Cloudinary for uploads. Use at least 16 characters for `ROOT_ADMIN_PASSWORD` and at least 32 random characters for `AUTH_COOKIE_SECRET`. Put shared login rate limiting at the edge for a multi-instance production deployment; the included limiter is process-local. Apply equivalent edge limits to contact submissions. Changing the root password invalidates root sessions.
+Copy `.env.example` to `.env.local` for local Firebase testing or set the values on the deployment host. Create Firestore in Native mode and supply Firebase Admin credentials or Application Default Credentials; the project intentionally does not expose a Firebase client SDK. Deploy the repository’s Firestore rules only to the dedicated nexpetcare project: all client SDK access is denied. Configure Cloudinary for uploads. Use at least 16 characters for `ROOT_ADMIN_PASSWORD` and at least 32 random characters for `AUTH_COOKIE_SECRET`. Put shared login rate limiting at the edge for a multi-instance production deployment; the included limiter is process-local. Apply equivalent edge limits to contact submissions. Changing the root password invalidates root sessions.
 
 **Firestore schema**
 
@@ -77,7 +77,7 @@ domains/{hostname}
 
 The server owns site documents and the verified-domain lookup. Owner codes are stored as hashes, not plaintext. Firebase transactions enforce one domain owner and reject stale edits. Public reads use tagged Next.js caching; successful updates invalidate the matching site/domain. Serve production over HTTPS.
 
-**Domains**: Set `NEXT_PUBLIC_APP_DOMAIN` to the platform hostname, with no protocol or path. Add that hostname and its wildcard to your hosting project and configure DNS/TLS for both. A custom domain also needs to be attached to the hosting project and receive a certificate. In the dashboard, add the domain and publish the displayed `_ownableweb` TXT record to verify ownership. The app won’t claim DNS, connect accounts to your host, or provision certificates on its own.
+**Domains**: Set `NEXT_PUBLIC_APP_DOMAIN` to the platform hostname, with no protocol or path. Add that hostname and its wildcard to your hosting project and configure DNS/TLS for both. A custom domain also needs to be attached to the hosting project and receive a certificate. In the dashboard, add the domain and publish the displayed `_nexpetcare` TXT record to verify ownership. The app won’t claim DNS, connect accounts to your host, or provision certificates on its own.
 
 **Storage limits**: Firestore documents have a size limit. This first schema keeps a single site and its page content in one document; only store image URLs, not image bytes. If a client outgrows that limit, move page maps into a subcollection.
 
@@ -95,3 +95,5 @@ yarn test:browser
 After a production build, `yarn smoke` starts an isolated local server on port 35481 with temporary credentials, a disposable store and Firebase and Cloudinary disabled. It exercises provisioning, role checks, two-tenant isolation, public routing, drafts, publishing, custom pages, blog posts, contact submissions, templates, domains and code rotation. It does not provision DNS or upload assets.
 
 The browser test uses installed Chrome or the executable at `CHROME_PATH`. It runs the production server in the same isolated mode and checks the editor, account switching, publishing, contact form, inbox and layouts from 320 to 1600 pixels. Run the two integration suites sequentially.
+#   n e x p e t c a r e b a c k e n d  
+ 
