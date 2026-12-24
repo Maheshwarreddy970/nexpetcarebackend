@@ -7,7 +7,7 @@ import path from "node:path";
 import { once } from "node:events";
 
 const require = createRequire(import.meta.url);
-const folder = await mkdtemp(path.join(tmpdir(), "ownable-smoke-"));
+const folder = await mkdtemp(path.join(tmpdir(), "nexpetcare-smoke-"));
 const env = {
   ...process.env,
   FIREBASE_PROJECT_ID: "",
@@ -21,8 +21,8 @@ const env = {
   ROOT_ADMIN_PASSWORD: randomBytes(24).toString("hex"),
   AUTH_COOKIE_SECRET: randomBytes(32).toString("hex"),
   NEXT_PUBLIC_APP_DOMAIN: "localhost",
-  OWNABLE_LOCAL_DEMO: "1",
-  OWNABLE_LOCAL_FILE: path.join(folder, "sites.json"),
+  NEXPETCARE_LOCAL_DEMO: "1",
+  nexpetcare_LOCAL_FILE: path.join(folder, "sites.json"),
   VERCEL: "",
   NODE_ENV: "production",
 };

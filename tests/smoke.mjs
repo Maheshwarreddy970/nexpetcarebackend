@@ -21,10 +21,10 @@ const request = (path, { body, cookie, host, origin } = {}) =>
           ...(cookie ? { Cookie: cookie } : {}),
           ...(data
             ? {
-                "Content-Type": "application/json",
-                "Content-Length": Buffer.byteLength(data),
-                Origin: origin ?? base.origin,
-              }
+              "Content-Type": "application/json",
+              "Content-Length": Buffer.byteLength(data),
+              Origin: origin ?? base.origin,
+            }
             : {}),
         },
       },
@@ -58,7 +58,7 @@ let revision = 0;
 const root = (
   await expect(
     post("root-login", {
-      password: process.env.ROOT_ADMIN_PASSWORD || "ownable-local",
+      password: process.env.ROOT_ADMIN_PASSWORD || "nexpetcare-local",
     }),
     200,
   )
@@ -190,7 +190,7 @@ await update("page", { template: "classic", slug: "home", page });
 const rendered = (await expect(request(`/${id}`), 200)).text;
 assert.ok(
   rendered.indexOf("SMOKE SERVICES BETA") <
-    rendered.indexOf("SMOKE HERO ALPHA"),
+  rendered.indexOf("SMOKE HERO ALPHA"),
 );
 assert.match(rendered, /Smoke metadata/);
 assert.doesNotMatch(rendered, /Ready for a fresh start/);

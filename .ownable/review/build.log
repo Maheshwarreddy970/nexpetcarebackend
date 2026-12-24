@@ -1,0 +1,41 @@
+yarn run v1.22.19
+warning ..\package.json: No license field
+$ node scripts/next.mjs build
+▲ Next.js 16.5.3 (Turbopack)
+- Environments: .env.local
+✓ Running next.config.ts took 40ms
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 902ms
+  Running TypeScript ...
+  Finished TypeScript in 11.2s ...
+  Collecting page data using 15 workers ...
+  Generating static pages using 15 workers (0/9) ...
+  Generating static pages using 15 workers (2/9) 
+  Generating static pages using 15 workers (4/9) 
+  Generating static pages using 15 workers (6/9) 
+✓ Generating static pages using 15 workers (9/9) in 1512ms
+  Finalizing page optimization ...
+
+Route (app)
+┌ ○ /
+├ ○ /_not-found
+├ ƒ /[tenant]/[[...pages]]
+├ ƒ /api/inquiries
+├ ƒ /api/manage
+├ ƒ /api/upload
+├ ƒ /dashboard/[industry]/[id]
+├ ƒ /dashboard/[industry]/[id]/edit/[slug]
+├ ƒ /dashboard/[industry]/[id]/edit/[slug]/json
+├ ○ /icon.svg
+├ ƒ /preview
+├ ƒ /root-admin/add-client
+└ ƒ /tenant-site/[host]/[[...pages]]
+
+
+ƒ Proxy (Middleware)
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+
+Done in 22.61s.

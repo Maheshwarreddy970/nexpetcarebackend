@@ -57,7 +57,7 @@ export async function POST(req: Request) {
         .upload_stream(
           {
             resource_type: "image",
-            folder: `ownableweb/${id}`,
+            folder: `nexpetcare/${id}`,
             allowed_formats: ["jpg", "jpeg", "png", "webp", "avif", "gif"],
             overwrite: false,
           },

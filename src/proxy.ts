@@ -9,7 +9,7 @@ export function proxy(req: NextRequest) {
     .replace(/\.$/, "");
   const platform = platformHost();
   const headers = new Headers(req.headers);
-  headers.delete("x-ownable-rewrite");
+  headers.delete("x-nexpetcare-rewrite");
   if (pathname === "/tenant-site" || pathname.startsWith("/tenant-site/"))
     return new NextResponse("Not found", { status: 404 });
   const roots = [
@@ -27,7 +27,7 @@ export function proxy(req: NextRequest) {
     return new NextResponse("Not found", { status: 404 });
   // The header is regenerated for every request. next.config routes it internally
   // with a relative rewrite, independent of the external host vs. loopback address.
-  headers.set("x-ownable-rewrite", host);
+  headers.set("x-nexpetcare-rewrite", host);
   return NextResponse.next({ request: { headers } });
 }
 

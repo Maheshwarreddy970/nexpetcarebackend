@@ -7,7 +7,7 @@ const command = process.argv[2];
 const extraArgs = process.argv.slice(3);
 if (command === "dev" && extraArgs[0] === "--local") {
   extraArgs.shift();
-  process.env.OWNABLE_LOCAL_DEMO = "1";
+  process.env.NEXPETCARE_LOCAL_DEMO = "1";
   process.env.NEXT_PUBLIC_APP_DOMAIN = "localhost";
 }
 if (
@@ -23,12 +23,12 @@ generate();
 const watcher =
   command === "dev"
     ? setInterval(() => {
-        try {
-          generate();
-        } catch (error) {
-          console.error("[templates]", error.message);
-        }
-      }, 1000)
+      try {
+        generate();
+      } catch (error) {
+        console.error("[templates]", error.message);
+      }
+    }, 1000)
     : undefined;
 const next = spawn(
   process.execPath,

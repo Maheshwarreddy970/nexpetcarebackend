@@ -11,11 +11,11 @@ const nextConfig: NextConfig = {
           has: [
             {
               type: "header",
-              key: "x-ownable-rewrite",
-              value: "(?<ownableHost>[a-z0-9.-]+)",
+              key: "x-nexpetcare-rewrite",
+              value: "(?<nexpetcareHost>[a-z0-9.-]+)",
             },
           ],
-          destination: "/tenant-site/:ownableHost/:path*",
+          destination: "/tenant-site/:nexpetcareHost/:path*",
         },
       ],
     };

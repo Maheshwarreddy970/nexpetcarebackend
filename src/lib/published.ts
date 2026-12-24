@@ -29,14 +29,14 @@ export function publishedSite(id: string) {
         domain: domain?.verified ? domain.host : null,
       };
     },
-    ["ownable-site-v2", storeScope(), id],
+    ["nexpetcare-site-v2", storeScope(), id],
     { tags: [`site:${id}`], revalidate: 300 },
   )();
 }
 export function publishedDomain(host: string) {
   return unstable_cache(
     () => readDomain(host),
-    ["ownable-domain-v1", storeScope(), host],
+    ["nexpetcare-domain-v1", storeScope(), host],
     {
       tags: [`domain:${host}`],
       revalidate: 300,

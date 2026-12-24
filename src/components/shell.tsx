@@ -19,7 +19,7 @@ export function Brand() {
           d="M18 1a17 17 0 1 0 0 34 17 17 0 0 0 0-34Zm-7 23c-2-2 .4-6.6 4.1-10.2C19 10 23 8.5 25 11c1.8 2.3-.6 6.5-4.3 10.1C17 24.7 12.8 26 11 24Z"
         />
       </svg>
-      OwnableWeb
+      nexpetcare
     </Link>
   );
 }

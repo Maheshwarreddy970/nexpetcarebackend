@@ -1,7 +1,7 @@
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
 const origin = process.env.BASE_URL;
-assert.equal(process.env.OWNABLE_LOCAL_DEMO, "1", "Run with yarn test:browser");
+assert.equal(process.env.NEXPETCARE_LOCAL_DEMO, "1", "Run with yarn test:browser");
 assert.equal(origin, "http://127.0.0.1:35481");
 const dash = "/dashboard/auto-detailing/qa-test";
 (async () => {
@@ -81,7 +81,7 @@ const dash = "/dashboard/auto-detailing/qa-test";
     await p.locator("dialog").getByRole("button", { name: "Sign in" }).click();
     await p.waitForURL(origin + dash);
     assert.equal(
-      (await p.context().cookies()).filter((c) => c.name === "ownable_root")
+      (await p.context().cookies()).filter((c) => c.name === "nexpetcare_root")
         .length,
       0,
     );

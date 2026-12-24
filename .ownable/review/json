@@ -1,0 +1,75 @@
+export function JsonEditor(props: Props) {
+  const initial = JSON.stringify(props.initial, null, 2);
+  const [text, setText] = useState(initial);
+  const [saved, setSaved] = useState(initial);
+  const [bad, setBad] = useState("");
+  const { pending, notice, error, publish } = usePublish(props);
+  const dirty = text !== saved;
+  return (
+    <form
+      method="post"
+      className="panel space-y-4"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        setBad("");
+        let data: unknown;
+        try {
+          data = JSON.parse(text);
+        } catch {
+          setBad("Invalid JSON. Fix the syntax before updating.");
+          return;
+        }
+        if (await publish(data, "json")) {
+          const pretty = JSON.stringify(data, null, 2);
+          setSaved(pretty);
+          setText(pretty);
+        }
+      }}
+    >
+      <p className="text-sm text-muted">
+        Copy or replace this page’s JSON. Only supported fields and style
+        classes are published.
+      </p>
+      {bad || error ? (
+        <p role="alert" className="notice text-red-800">
+          {bad || error}
+        </p>
+      ) : null}
+      {notice && !dirty && <output className="notice block">{notice}</output>}
+      <label className="block text-sm font-semibold">
+        Page JSON
+        <textarea
+          className="control mt-2 min-h-96 font-mono text-xs leading-6"
+          spellCheck={false}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+        />
+      </label>
+      <div className="flex flex-wrap gap-2">
+        <button type="submit" className="button" disabled={pending || !dirty}>
+          {pending ? "Updating…" : "Update JSON"}
+        </button>
+        <button
+          type="button"
+          className="button-light"
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(text);
+              setBad("");
+            } catch {
+              setBad("Select the JSON and copy it manually.");
+            }
+          }}
+        >
+          Copy JSON
+        </button>
+        <Link
+          className="button-light"
+          href={`${props.base}/edit/${props.slug}`}
+        >
+          Back to content editor
+        </Link>
+      </div>
+    </form>
+  );
+}

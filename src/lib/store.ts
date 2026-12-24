@@ -27,17 +27,17 @@ export class AppError extends Error {
 const firebase = () =>
   Boolean(
     process.env.FIREBASE_PROJECT_ID ||
-      process.env.FIRESTORE_EMULATOR_HOST ||
-      process.env.GOOGLE_APPLICATION_CREDENTIALS,
+    process.env.FIRESTORE_EMULATOR_HOST ||
+    process.env.GOOGLE_APPLICATION_CREDENTIALS,
   );
 const local = () =>
   (process.env.NODE_ENV === "development" && !firebase()) ||
-  (process.env.OWNABLE_LOCAL_DEMO === "1" &&
+  (process.env.NEXPETCARE_LOCAL_DEMO === "1" &&
     process.env.VERCEL !== "1" &&
     (!firebase() || process.env.NODE_ENV === "development"));
 const localPath = () =>
-  process.env.OWNABLE_LOCAL_FILE ||
-  path.join(process.cwd(), ".ownable", "data.json");
+  process.env.nexpetcare_LOCAL_FILE ||
+  path.join(process.cwd(), ".nexpetcare", "data.json");
 // Separate the public cache when the same build is run against different stores.
 export function storeScope() {
   return local()
@@ -57,19 +57,19 @@ function db() {
       ...(process.env.FIRESTORE_EMULATOR_HOST
         ? {}
         : {
-            credential:
-              process.env.FIREBASE_CLIENT_EMAIL &&
+          credential:
+            process.env.FIREBASE_CLIENT_EMAIL &&
               process.env.FIREBASE_PRIVATE_KEY
-                ? cert({
-                    projectId: process.env.FIREBASE_PROJECT_ID,
-                    clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
-                    privateKey: process.env.FIREBASE_PRIVATE_KEY.replace(
-                      /\\n/g,
-                      "\n",
-                    ),
-                  })
-                : applicationDefault(),
-          }),
+              ? cert({
+                projectId: process.env.FIREBASE_PROJECT_ID,
+                clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
+                privateKey: process.env.FIREBASE_PRIVATE_KEY.replace(
+                  /\\n/g,
+                  "\n",
+                ),
+              })
+              : applicationDefault(),
+        }),
     });
   return getFirestore(app);
 }
@@ -84,10 +84,10 @@ async function localRead(): Promise<Local> {
   }
 }
 const globalState = globalThis as typeof globalThis & {
-  __ownableLocalQueue?: Promise<unknown>;
+  __nexpetcareLocalQueue?: Promise<unknown>;
 };
 function localWrite<T>(update: (data: Local) => T): Promise<T> {
-  const job = (globalState.__ownableLocalQueue ?? Promise.resolve()).then(
+  const job = (globalState.__nexpetcareLocalQueue ?? Promise.resolve()).then(
     async () => {
       const data = await localRead();
       const output = update(data);
@@ -99,7 +99,7 @@ function localWrite<T>(update: (data: Local) => T): Promise<T> {
       return output;
     },
   );
-  globalState.__ownableLocalQueue = job.catch(() => {});
+  globalState.__nexpetcareLocalQueue = job.catch(() => { });
   return job;
 }
 

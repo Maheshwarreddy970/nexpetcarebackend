@@ -4,7 +4,7 @@ import "@fontsource-variable/newsreader/wght-italic.css";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: { default: "OwnableWeb", template: "%s | OwnableWeb" },
+  title: { default: "nexpetcare", template: "%s | nexpetcare" },
   description: "Publish independent client websites from structured content.",
 };
 export default function RootLayout({

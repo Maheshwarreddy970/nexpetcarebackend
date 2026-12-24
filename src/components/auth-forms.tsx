@@ -61,7 +61,7 @@ export function SignIn({
       </label>
       {demo && (
         <p className="notice">
-          Local demo password: <code>ownable-local</code>
+          Local demo password: <code>nexpetcare-local</code>
         </p>
       )}
       {error && (

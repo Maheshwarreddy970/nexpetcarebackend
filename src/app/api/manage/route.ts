@@ -326,7 +326,7 @@ export async function POST(req: Request) {
         );
       if (current.domain)
         throw new AppError("Remove the existing domain before adding another.");
-      const token = `ownableweb=${randomBytes(18).toString("hex")}`;
+      const token = `nexpetcare=${randomBytes(18).toString("hex")}`;
       replace = (site) => ({
         ...site,
         domain: { host, token, verified: false },
@@ -334,7 +334,7 @@ export async function POST(req: Request) {
     } else if (op === "verify-domain") {
       if (!current.domain) throw new AppError("Add a domain first.");
       const { host, token } = current.domain;
-      const entries = await resolveTxt(`_ownableweb.${host}`).catch(() => []);
+      const entries = await resolveTxt(`_nexpetcare.${host}`).catch(() => []);
       if (!entries.some((parts) => parts.join("") === token))
         throw new AppError(
           "The TXT record wasn't found yet. Check the exact name and value, then retry.",

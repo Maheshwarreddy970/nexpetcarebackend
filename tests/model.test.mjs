@@ -48,7 +48,7 @@ const template = {
 };
 
 test("template generator discovers new industry, template and pages without editing imports", () => {
-  const dir = mkdtempSync(path.join(tmpdir(), "ownable-templates-"));
+  const dir = mkdtempSync(path.join(tmpdir(), "nexpetcare-templates-"));
   try {
     const folder = path.join(dir, "example", "classic");
     mkdirSync(folder, { recursive: true });

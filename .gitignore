@@ -41,7 +41,7 @@ yarn-error.log*
 next-env.d.ts
 
 # Local-only builder state and integration secrets
-/.ownable/
+/.nexpetcare/
 .env*
 !.env.example
 

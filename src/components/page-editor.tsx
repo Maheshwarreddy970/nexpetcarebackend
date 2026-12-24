@@ -167,8 +167,8 @@ export function PageEditor(props: VisualProps) {
     )
       return;
     try {
-      const raw = sessionStorage.getItem("ownable:wayfare");
-      sessionStorage.removeItem("ownable:wayfare");
+      const raw = sessionStorage.getItem("nexpetcare:wayfare");
+      sessionStorage.removeItem("nexpetcare:wayfare");
       const template = templateFor(props.industry, props.template);
       if (raw && template) {
         const restored = validatePage(template, props.slug, JSON.parse(raw));
@@ -307,12 +307,12 @@ export function PageEditor(props: VisualProps) {
       !p.sections[selected]
         ? p
         : {
-            ...p,
-            sections: {
-              ...p.sections,
-              [selected]: patch(p.sections[selected]),
-            },
+          ...p,
+          sections: {
+            ...p.sections,
+            [selected]: patch(p.sections[selected]),
           },
+        },
     );
   }
   const field = (key: string, value: string) =>
@@ -515,11 +515,11 @@ export function PageEditor(props: VisualProps) {
                 : dirty
                   ? "Unsaved"
                   : notice ||
-                    (draft
-                      ? "Draft saved"
-                      : live.enabled
-                        ? "Live"
-                        : "Unpublished")}
+                  (draft
+                    ? "Draft saved"
+                    : live.enabled
+                      ? "Live"
+                      : "Unpublished")}
             </output>
           )}
           {props.embedded && (
@@ -559,7 +559,7 @@ export function PageEditor(props: VisualProps) {
               onClick={() => {
                 try {
                   sessionStorage.setItem(
-                    "ownable:wayfare",
+                    "nexpetcare:wayfare",
                     JSON.stringify(page),
                   );
                 } catch {

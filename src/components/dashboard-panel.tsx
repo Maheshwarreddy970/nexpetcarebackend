@@ -616,7 +616,7 @@ export function DashboardPanel(props: Props) {
                         <dl className="notice break-all">
                           <dt className="font-semibold">Name</dt>
                           <dd className="mb-2">
-                            <code>{`_ownableweb.${props.domain.host}`}</code>
+                            <code>{`_nexpetcare.${props.domain.host}`}</code>
                           </dd>
                           <dt className="font-semibold">Value</dt>
                           <dd>

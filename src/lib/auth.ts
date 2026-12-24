@@ -14,8 +14,8 @@ const expiry = 60 * 60 * 12;
 type Session =
   | { role: "root"; stamp: string; until: number }
   | { role: "owner"; site: string; stamp: string; until: number };
-const rootCookie = "ownable_root";
-const ownerCookie = (id: string) => `ownable_owner_${id}`;
+const rootCookie = "nexpetcare_root";
+const ownerCookie = (id: string) => `nexpetcare_owner_${id}`;
 function signingKey() {
   const secret = process.env.AUTH_COOKIE_SECRET;
   if (secret && secret.length >= 32) return secret;
@@ -27,7 +27,7 @@ function signingKey() {
     !process.env.GOOGLE_APPLICATION_CREDENTIALS &&
     !process.env.FIRESTORE_EMULATOR_HOST
   )
-    return "local-only-ownable-demo-session-key-v1";
+    return "local-only-nexpetcare-demo-session-key-v1";
   throw new AppError(
     "Configure a AUTH_COOKIE_SECRET of at least 32 characters.",
     503,
@@ -37,10 +37,10 @@ export function rootPassword() {
   const password =
     process.env.ROOT_ADMIN_PASSWORD ||
     (demo() &&
-    !process.env.FIREBASE_PROJECT_ID &&
-    !process.env.GOOGLE_APPLICATION_CREDENTIALS &&
-    !process.env.FIRESTORE_EMULATOR_HOST
-      ? "ownable-local"
+      !process.env.FIREBASE_PROJECT_ID &&
+      !process.env.GOOGLE_APPLICATION_CREDENTIALS &&
+      !process.env.FIRESTORE_EMULATOR_HOST
+      ? "nexpetcare-local"
       : "");
   if (!password)
     throw new AppError("Configure ROOT_ADMIN_PASSWORD first.", 503);
@@ -59,7 +59,7 @@ export const newKey = () => randomBytes(24).toString("base64url");
 export const hashKey = (key: string) =>
   createHash("sha256").update(key).digest("hex");
 const stamp = (hash: string) =>
-  createHash("sha256").update(`ownable-session:${hash}`).digest("hex");
+  createHash("sha256").update(`nexpetcare-session:${hash}`).digest("hex");
 const mac = (encoded: string) =>
   createHmac("sha256", signingKey()).update(encoded).digest("base64url");
 
@@ -83,7 +83,7 @@ async function write(name: string, session: Session) {
   (await cookies()).set(name, `${payload}.${mac(payload)}`, {
     httpOnly: true,
     sameSite: "lax",
-    secure: !demo() && process.env.OWNABLE_LOCAL_DEMO !== "1",
+    secure: !demo() && process.env.NEXPETCARE_LOCAL_DEMO !== "1",
     path: "/",
     maxAge: expiry,
   });
@@ -108,7 +108,7 @@ export async function canEdit(site: Site) {
 async function clearPreviousLogin() {
   const jar = await cookies();
   for (const { name } of jar.getAll()) {
-    if (name === rootCookie || name.startsWith("ownable_owner_"))
+    if (name === rootCookie || name.startsWith("nexpetcare_owner_"))
       jar.delete(name);
   }
 }

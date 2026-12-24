@@ -35,7 +35,7 @@ export function fail(error: unknown) {
   if (error instanceof SyntaxError)
     return Response.json({ error: "Invalid JSON." }, { status: 400 });
   console.error(
-    "OwnableWeb server error",
+    "nexpetcare server error",
     error instanceof Error ? error.name : "unknown",
   );
   return Response.json(
@@ -47,12 +47,12 @@ export function fail(error: unknown) {
   );
 }
 const rateState = globalThis as typeof globalThis & {
-  __ownableLogin?: Map<string, { attempts: number; until: number }>;
+  __nexpetcareLogin?: Map<string, { attempts: number; until: number }>;
 };
 export function limitLogin(req: Request, id: string) {
   if (process.env.NODE_ENV === "development") return;
-  rateState.__ownableLogin ??= new Map();
-  const state = rateState.__ownableLogin;
+  rateState.__nexpetcareLogin ??= new Map();
+  const state = rateState.__nexpetcareLogin;
   const now = Date.now();
   if (state.size > 3000)
     for (const [key, value] of state) if (value.until < now) state.delete(key);
