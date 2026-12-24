@@ -96,4 +96,5 @@ After a production build, `yarn smoke` starts an isolated local server on port 3
 
 The browser test uses installed Chrome or the executable at `CHROME_PATH`. It runs the production server in the same isolated mode and checks the editor, account switching, publishing, contact form, inbox and layouts from 320 to 1600 pixels. Run the two integration suites sequentially.
 #   n e x p e t c a r e b a c k e n d  
+ #   n e x p e t c a r e b a c k e n d  
  
